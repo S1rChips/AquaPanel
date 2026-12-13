@@ -1,0 +1,22 @@
+# Binaries
+build/
+release/
+
+# Frontend
+web/node_modules/
+web/dist/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+
+# Local data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+data/

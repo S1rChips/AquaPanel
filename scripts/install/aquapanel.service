@@ -1,0 +1,27 @@
+[Unit]
+Description=AquaPanel - Next-generation Xray Management
+Documentation=https://github.com/aquapanel/aquapanel
+After=network.target nss-lookup.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aquapanel
+Group=aquapanel
+WorkingDirectory=/var/lib/aquapanel
+ExecStart=/usr/local/bin/aquapanel -config /etc/aquapanel/aquapanel.conf -data /var/lib/aquapanel
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65535
+StandardOutput=append:/var/log/aquapanel/aquapanel-stdout.log
+StandardError=append:/var/log/aquapanel/aquapanel-stderr.log
+
+# Hardening
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/aquapanel /var/log/aquapanel
+
+[Install]
+WantedBy=multi-user.target

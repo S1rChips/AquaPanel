@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# AquaPanel CLI — thin wrapper around systemctl + the binary
+set -euo pipefail
+APP="aquapanel"
+BIN="${AQUAPANEL_BIN:-/usr/local/bin/aquapanel}"
+CONF="${AQUAPANEL_CONF:-/etc/aquapanel/aquapanel.conf}"
+DATA="${AQUAPANEL_DATA:-/var/lib/aquapanel}"
+
+usage() {
+  cat <<EOF
+AquaPanel CLI
+
+Usage: aquapanel-cli <command> [args]
+
+Commands:
+  status          Show service status
+  start           Start the service
+  stop            Stop the service
+  restart         Restart the service
+  logs [N]        Show last N log lines (default 100)
+  follow          Follow logs (journalctl -f)
+  update [ver]    Update to a new version
+  backup [out]    Create a backup tarball
+  reset-password  Reset the admin password (interactive)
+  version         Print AquaPanel version
+  config          Edit the config file in \$EDITOR
+  ssl issue <domain> [webroot]  Issue a Let's Encrypt certificate via certbot
+  uninstall       Run the uninstaller
+  help            Show this help
+EOF
+}
+
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+  status) systemctl status "$APP" --no-pager || true ;;
+  start) sudo systemctl start "$APP" ;;
+  stop) sudo systemctl stop "$APP" ;;
+  restart) sudo systemctl restart "$APP" ;;
+  logs) sudo journalctl -u "$APP" -n "${1:-100}" --no-pager ;;
+  follow) sudo journalctl -u "$APP" -f ;;
+  update) bash "$(dirname "$0")/update.sh" "${1:-latest}" ;;
+  backup) bash "$(dirname "$0")/backup.sh" "${1:-}" ;;
+  reset-password)
+    echo "Generating a new admin password hash…"
+    read -rsp "New password: " PW; echo
+    read -rsp "Confirm: " PW2; echo
+    [ "$PW" != "$PW2" ] && { echo "Passwords do not match"; exit 1; }
+    echo "Use the API or this hash in the DB to set it:"
+    python3 -c "import bcrypt;print(bcrypt.hashpw(b'$PW', bcrypt.gensalt()).decode())" 2>/dev/null || \
+      echo "Install python3-bcrypt to generate a hash; or run: aquapanel -reset-password"
+    ;;
+  version) "$BIN" -version 2>/dev/null || echo "aquapanel-cli wrapper" ;;
+  config) "${EDITOR:-nano}" "$CONF" ;;
+  ssl)
+    sub="${1:-}"; dom="${2:-}"; root="${3:-/var/www/html}"
+    if [ "$sub" = "issue" ] && [ -n "$dom" ]; then
+      sudo certbot certonly --webroot -w "$root" -d "$dom" --non-interactive --agree-tos -m "admin@${dom}"
+    else
+      echo "usage: aquapanel-cli ssl issue <domain> [webroot]"; exit 1
+    fi ;;
+  uninstall) bash "$(dirname "$0")/uninstall.sh" ;;
+  help|-h|--help) usage ;;
+  *) echo "Unknown command: $cmd"; usage; exit 1 ;;
+esac
