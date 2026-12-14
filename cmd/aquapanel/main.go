@@ -22,7 +22,7 @@ import (
 )
 
 var (
-	version = "dev"
+	version = "1.0.3"
 	commit  = "none"
 	date    = "unknown"
 )
@@ -48,6 +48,9 @@ func main() {
 			return
 		case "uninstall", "remove":
 			cmdUninstall(args[2:])
+			return
+		case "update":
+			cmdUpdate(args[2:])
 			return
 		case "reset-password":
 			cmdResetPassword(args[2:])
@@ -77,6 +80,7 @@ Commands:
   run, serve            Run the panel server (default)
   install               Install AquaPanel as a system service
   uninstall             Remove AquaPanel service and (optionally) all data
+  update                Check for and install updates from GitHub releases
   reset-password        Reset admin username and password
   status                Show service status
   version               Print version info
@@ -89,6 +93,8 @@ Default server flags:
 
 Examples:
   sudo aquapanel install
+  sudo aquapanel update
+  sudo aquapanel update --check
   sudo aquapanel reset-password
   sudo aquapanel uninstall --purge
   aquapanel run -config /etc/aquapanel/aquapanel.conf

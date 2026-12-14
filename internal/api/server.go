@@ -117,6 +117,25 @@ func NewServer(cfg *config.Config, db *gorm.DB, log *logger.Logger, xrayMgr *xra
 		authed.GET("/inbounds/protocols", h.Protocols)
 		authed.GET("/inbounds/options", h.InboundOptions)
 
+		// outbounds
+		authed.GET("/outbounds", h.ListOutbounds)
+		authed.POST("/outbounds", h.CreateOutbound)
+		authed.GET("/outbounds/:id", h.GetOutbound)
+		authed.PUT("/outbounds/:id", h.UpdateOutbound)
+		authed.DELETE("/outbounds/:id", h.DeleteOutbound)
+		authed.POST("/outbounds/:id/toggle", h.ToggleOutbound)
+		authed.POST("/outbounds/bulk", h.BulkOutboundOps)
+
+		// routing rules
+		authed.GET("/routing-rules", h.ListRoutingRules)
+		authed.POST("/routing-rules", h.CreateRoutingRule)
+		authed.GET("/routing-rules/:id", h.GetRoutingRule)
+		authed.PUT("/routing-rules/:id", h.UpdateRoutingRule)
+		authed.DELETE("/routing-rules/:id", h.DeleteRoutingRule)
+		authed.POST("/routing-rules/:id/toggle", h.ToggleRoutingRule)
+		authed.POST("/routing-rules/bulk", h.BulkRoutingOps)
+		authed.POST("/routing-rules/reorder", h.ReorderRoutingRules)
+
 		// clients
 		authed.GET("/inbounds/:id/clients", h.ListClients)
 		authed.POST("/inbounds/:id/clients", h.CreateClient)

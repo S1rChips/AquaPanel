@@ -59,6 +59,7 @@ type Inbound struct {
 	Protocol       string `gorm:"size:32;not null;index" json:"protocol"`
 	Port           int    `gorm:"uniqueIndex;not null" json:"port"`
 	ListenIP       string `gorm:"size:64" json:"listen_ip"`
+	ListenDomain   string `gorm:"size:255" json:"listen_domain"`
 	Network        string `gorm:"size:32" json:"network"` // tcp, ws, grpc, httpupgrade, xhttp, raw
 	Security       string `gorm:"size:32" json:"security"` // none, tls, reality
 	TLS            *InboundTLS `gorm:"foreignKey:InboundID;constraint:OnDelete:CASCADE" json:"tls"`
@@ -74,6 +75,18 @@ type Inbound struct {
 	Total          int64   `gorm:"default:0" json:"total"`
 	Expiry         *time.Time `json:"expiry"`
 	ClientCount    int       `gorm:"-" json:"client_count"`
+
+	// 3x-ui compatible fields
+	Settings       string `gorm:"type:text" json:"settings"`        // JSON string for protocol-specific settings
+	Flow           string `gorm:"size:64" json:"flow"`              // xtls-rprx-vision, etc.
+	FP             string `gorm:"size:32" json:"fp"`                // fingerprint (chrome, firefox, safari, etc.)
+	SpiderX        string `gorm:"size:64" json:"spider_x"`          // REALITY spiderX
+	PublicKey      string `gorm:"size:255" json:"public_key"`       // REALITY public key
+	ShortIds       string `gorm:"type:text" json:"short_ids"`       // REALITY short IDs comma-separated
+	Fallback       string `gorm:"type:text" json:"fallback"`        // Fallback config JSON
+	Mux            string `gorm:"type:text" json:"mux"`             // Multiplex settings JSON
+	ProxyProtocol  bool   `json:"proxy_protocol"`                   // PROXY protocol
+	Alpn           string `gorm:"size:255" json:"alpn"`             // ALPN protocols comma-separated
 }
 
 type InboundTLS struct {
@@ -351,4 +364,31 @@ type TrafficStat struct {
 	Up       int64 `json:"up"`
 	Down     int64 `json:"down"`
 	Stamp    time.Time `gorm:"index" json:"stamp"`
+}
+
+type Outbound struct {
+	BaseModel
+	Tag            string `gorm:"size:128;uniqueIndex" json:"tag"`
+	Protocol       string `gorm:"size:32;not null" json:"protocol"`
+	Settings       string `gorm:"type:text" json:"settings"`
+	StreamSettings string `gorm:"type:text" json:"stream_settings"`
+	Remark         string `gorm:"size:255" json:"remark"`
+	Enable         bool   `gorm:"default:true" json:"enable"`
+}
+
+type RoutingRule struct {
+	BaseModel
+	Type         string `gorm:"size:32;index" json:"type"`
+	InboundTags  string `gorm:"type:text" json:"inbound_tags"`
+	OutboundTag  string `gorm:"size:128;index" json:"outbound_tag"`
+	Domain       string `gorm:"type:text" json:"domain"`
+	IP           string `gorm:"type:text" json:"ip"`
+	Port         string `gorm:"size:255" json:"port"`
+	Protocol     string `gorm:"size:255" json:"protocol"`
+	Network      string `gorm:"size:32" json:"network"`
+	SourceIP     string `gorm:"size:255" json:"source_ip"`
+	SourcePort   string `gorm:"size:255" json:"source_port"`
+	Remark       string `gorm:"size:255" json:"remark"`
+	Enable       bool   `gorm:"default:true" json:"enable"`
+	Priority     int    `gorm:"default:0" json:"priority"`
 }

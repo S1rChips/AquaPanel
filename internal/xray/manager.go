@@ -204,6 +204,16 @@ func (m *Manager) GenerateConfig(serverName string) error {
 		m.db.Where("inbound_id = ?", in.ID).Find(&clients)
 		clientsByInbound[in.ID] = clients
 	}
+	// load outbounds
+	var outbounds []models.Outbound
+	if err := m.db.Where("enable = ?", true).Find(&outbounds).Error; err != nil {
+		return err
+	}
+	// load routing rules
+	var routingRules []models.RoutingRule
+	if err := m.db.Where("enable = ?", true).Order("priority asc, id asc").Find(&routingRules).Error; err != nil {
+		return err
+	}
 	apiPort := 10085
 	if v, err := strconv.Atoi(getSetting(m.db, "xray.api_port")); err == nil {
 		apiPort = v
@@ -216,7 +226,7 @@ func (m *Manager) GenerateConfig(serverName string) error {
 	if logLevel == "" {
 		logLevel = "warning"
 	}
-	cfg, err := GenerateFullConfig(inbounds, clientsByInbound, serverName, apiPort, apiTag, logLevel)
+	cfg, err := GenerateFullConfig(inbounds, clientsByInbound, serverName, apiPort, apiTag, logLevel, outbounds, routingRules)
 	if err != nil {
 		return err
 	}

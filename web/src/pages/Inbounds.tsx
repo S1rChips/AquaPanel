@@ -3,20 +3,25 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
   Plus, Search, Server, QrCode, Edit3, Trash2, Power, Download, Upload, Copy,
-  Globe, Shield, Network as NetIcon, MoreVertical
+  Globe, Shield, Network as NetIcon, MoreVertical, ExternalLink, Lock, Unlock,
+  Cpu, Monitor, Smartphone, Wifi, Globe as GlobeIcon, Lock as LockIcon
 } from 'lucide-react';
 import { inboundApi, clientApi } from '../api/client';
-import { Badge, ConfirmDialog, EmptyState, Field, Modal, Spinner, Toggle } from '../components/ui';
+import { Badge, ConfirmDialog, EmptyState, Field, Modal, Spinner, Toggle, Select, Tabs, TabList, Tab, TabPanel } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { fmtBytes, fmtDate } from '../api/format';
 
 const empty = {
-  remark: '', protocol: 'vless', port: 443, listen_ip: '0.0.0.0', network: 'tcp', security: 'none',
-  tag: '', enable: true, total: 0,
+  remark: '', protocol: 'vless', port: 443, listen_ip: '0.0.0.0', listen_domain: '',
+  network: 'tcp', security: 'none', tag: '', enable: true, total: 0,
+  flow: '', fp: 'chrome', spider_x: '', public_key: '', short_ids: '',
+  fallback: '{}', mux: '{}', proxy_protocol: false, alpn: 'h2,http/1.1',
   tls: { server_name: '', min_version: '1.2', max_version: '1.3', alpn: 'h2,http/1.1', cert_file: '', key_file: '' },
   reality: { show: false, dest: '1.1.1.1:443', xver: 0, server_names: 'www.cloudflare.com', private_key: '', public_key: '', short_ids: '' },
   transport: { network: 'ws', path: '/', host: '', service_name: '', mode: '' },
   sniffing: { enabled: true, dest_override: 'http,tls,quic', metadata_only: false, route_only: false },
+  allocate: { strategy: 'random', refresh: 5 },
+  settings: '{}',
 };
 
 export default function InboundsPage() {
@@ -224,90 +229,226 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
   const [f, setF] = useState<any>(mode === 'edit' ? { ...empty, ...data,
     tls: data?.tls || empty.tls, reality: data?.reality || empty.reality,
     transport: data?.transport || empty.transport, sniffing: data?.sniffing || empty.sniffing,
+    allocate: data?.allocate || empty.allocate,
   } : { ...empty });
+  const [activeTab, setActiveTab] = useState('basic');
   const allowedTransports = protocols[f.protocol] || ['tcp'];
   const allowedSecs = f.protocol === 'vless' ? ['none', 'tls', 'reality'] : f.protocol === 'trojan' ? ['tls'] : ['none', 'tls'];
 
   const upd = (p: any) => setF({ ...f, ...p });
   const updT = (k: string, v: any) => setF({ ...f, [k]: { ...f[k], ...v } });
 
+  const tabs = [
+    { id: 'basic', label: 'Basic', icon: <Server className="w-4 h-4" /> },
+    { id: 'network', label: 'Network', icon: <Globe className="w-4 h-4" /> },
+    { id: 'security', label: 'Security', icon: <Shield className="w-4 h-4" /> },
+    { id: 'tls', label: 'TLS', icon: <Lock className="w-4 h-4" />, show: f.security === 'tls' },
+    { id: 'reality', label: 'REALITY', icon: <Cpu className="w-4 h-4" />, show: f.security === 'reality' },
+    { id: 'transport', label: 'Transport', icon: <Wifi className="w-4 h-4" />, show: f.network !== 'tcp' },
+    { id: 'fallback', label: 'Fallback', icon: <ExternalLink className="w-4 h-4" />, show: f.security === 'tls' || f.security === 'reality' },
+    { id: 'mux', label: 'Mux', icon: <Monitor className="w-4 h-4" /> },
+    { id: 'fingerprint', label: 'Fingerprint', icon: <Smartphone className="w-4 h-4" /> },
+    { id: 'advanced', label: 'Advanced', icon: <GlobeIcon className="w-4 h-4" /> },
+  ].filter(t => !t.show || t.show);
+
   return (
-    <Modal open onClose={onClose} title={mode === 'create' ? 'New Inbound' : 'Edit Inbound'} size="lg"
+    <Modal open onClose={onClose} title={mode === 'create' ? 'New Inbound' : 'Edit Inbound'} size="xl"
       footer={<><button className="btn-secondary" onClick={onClose}>Cancel</button>
         <button className="btn-primary" onClick={() => onSave({ ...f, id: data?.id })}>Save</button></>}>
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Remark"><input className="input" value={f.remark} onChange={(e) => upd({ remark: e.target.value })} /></Field>
-        <Field label="Tag"><input className="input" value={f.tag} onChange={(e) => upd({ tag: e.target.value })} placeholder="auto" /></Field>
-        <Field label="Protocol">
-          <select className="input" value={f.protocol} onChange={(e) => upd({ protocol: e.target.value, network: 'tcp', security: 'none' })}>
-            {Object.keys(protocols).map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </Field>
-        <Field label="Port"><input type="number" className="input" value={f.port} onChange={(e) => upd({ port: +e.target.value })} /></Field>
-        <Field label="Listen IP"><input className="input" value={f.listen_ip} onChange={(e) => upd({ listen_ip: e.target.value })} /></Field>
-        <Field label="Network">
-          <select className="input" value={f.network} onChange={(e) => upd({ network: e.target.value, transport: { ...f.transport, network: e.target.value } })}>
-            {allowedTransports.map((t: string) => <option key={t} value={t}>{t}</option>)}
-          </select>
-        </Field>
-        <Field label="Security">
-          <select className="input" value={f.security} onChange={(e) => upd({ security: e.target.value })}>
-            {allowedSecs.map((s: string) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </Field>
-        <Field label="Total limit (GB, 0=∞)"><input type="number" className="input" value={f.total} onChange={(e) => upd({ total: +e.target.value })} /></Field>
-      </div>
+      
+      <Tabs defaultValue={activeTab} onValueChange={setActiveTab}>
+        <TabList className="grid grid-cols-5 gap-1 mb-4">
+          {tabs.map((tab) => (
+            <Tab key={tab.id} value={tab.id} className="flex items-center justify-center gap-2 text-xs py-2">
+              {tab.icon}
+              <span>{tab.label}</span>
+            </Tab>
+          ))}
+        </TabList>
 
-      {f.network === 'ws' && (
-        <Section title="WebSocket">
-          <Field label="Path"><input className="input" value={f.transport.path} onChange={(e) => updT('transport', { path: e.target.value })} /></Field>
-          <Field label="Host"><input className="input" value={f.transport.host} onChange={(e) => updT('transport', { host: e.target.value })} /></Field>
-        </Section>
-      )}
-      {f.network === 'grpc' && (
-        <Section title="gRPC">
-          <Field label="Service Name"><input className="input" value={f.transport.service_name} onChange={(e) => updT('transport', { service_name: e.target.value })} /></Field>
-          <Field label="Mode"><select className="input" value={f.transport.mode} onChange={(e) => updT('transport', { mode: e.target.value })}><option value="">gun</option><option value="multi">multi</option></select></Field>
-        </Section>
-      )}
-      {f.network === 'httpupgrade' && (
-        <Section title="HTTP Upgrade">
-          <Field label="Path"><input className="input" value={f.transport.path} onChange={(e) => updT('transport', { path: e.target.value })} /></Field>
-          <Field label="Host"><input className="input" value={f.transport.host} onChange={(e) => updT('transport', { host: e.target.value })} /></Field>
-        </Section>
-      )}
-      {f.network === 'splithttp' && (
-        <Section title="XHTTP / SplitHTTP">
-          <Field label="Path"><input className="input" value={f.transport.path} onChange={(e) => updT('transport', { path: e.target.value })} /></Field>
-          <Field label="Mode"><input className="input" value={f.transport.mode} onChange={(e) => updT('transport', { mode: e.target.value })} placeholder="auto" /></Field>
-        </Section>
-      )}
+        <TabPanel value="basic" className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Remark"><input className="input" value={f.remark} onChange={(e) => upd({ remark: e.target.value })} placeholder="My VLESS Server" /></Field>
+            <Field label="Tag"><input className="input" value={f.tag} onChange={(e) => upd({ tag: e.target.value })} placeholder="auto" /></Field>
+            <Field label="Protocol">
+              <select className="input" value={f.protocol} onChange={(e) => upd({ protocol: e.target.value, network: 'tcp', security: 'none' })}>
+                {Object.keys(protocols).map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </Field>
+            <Field label="Port"><input type="number" className="input" value={f.port} onChange={(e) => upd({ port: +e.target.value })} /></Field>
+            <Field label="Listen IP"><input className="input" value={f.listen_ip} onChange={(e) => upd({ listen_ip: e.target.value })} placeholder="0.0.0.0" /></Field>
+            <Field label="Listen Domain"><input className="input" value={f.listen_domain} onChange={(e) => upd({ listen_domain: e.target.value })} placeholder="example.com (optional)" /></Field>
+            <Field label="Total limit (GB, 0=∞)"><input type="number" className="input" value={f.total} onChange={(e) => upd({ total: +e.target.value })} /></Field>
+          </div>
+          
+          <div className="flex items-center gap-3">
+            <Toggle checked={f.enable} onChange={(v) => upd({ enable: v })} />
+            <span className="text-sm text-aqua-text">Enable this inbound</span>
+          </div>
+        </TabPanel>
 
-      {f.security === 'tls' && (
-        <Section title="TLS">
-          <Field label="Server Name (SNI)"><input className="input" value={f.tls.server_name} onChange={(e) => updT('tls', { server_name: e.target.value })} /></Field>
-          <Field label="ALPN"><input className="input" value={f.tls.alpn} onChange={(e) => updT('tls', { alpn: e.target.value })} /></Field>
-          <Field label="Cert file (optional)"><input className="input" value={f.tls.cert_file} onChange={(e) => updT('tls', { cert_file: e.target.value })} /></Field>
-          <Field label="Key file (optional)"><input className="input" value={f.tls.key_file} onChange={(e) => updT('tls', { key_file: e.target.value })} /></Field>
-        </Section>
-      )}
-      {f.security === 'reality' && (
-        <Section title="REALITY">
-          <Field label="Dest"><input className="input" value={f.reality.dest} onChange={(e) => updT('reality', { dest: e.target.value })} /></Field>
-          <Field label="Server Names (comma)"><input className="input" value={f.reality.server_names} onChange={(e) => updT('reality', { server_names: e.target.value })} /></Field>
-          <Field label="Private Key"><input className="input font-mono text-xs" value={f.reality.private_key} onChange={(e) => updT('reality', { private_key: e.target.value })} /></Field>
-          <Field label="Public Key"><input className="input font-mono text-xs" value={f.reality.public_key} onChange={(e) => updT('reality', { public_key: e.target.value })} /></Field>
-          <Field label="Short IDs (comma)"><input className="input" value={f.reality.short_ids} onChange={(e) => updT('reality', { short_ids: e.target.value })} /></Field>
-        </Section>
-      )}
+        <TabPanel value="network" className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Network">
+              <select className="input" value={f.network} onChange={(e) => upd({ network: e.target.value, transport: { ...f.transport, network: e.target.value } })}>
+                {allowedTransports.map((t: string) => <option key={t} value={t}>{t.toUpperCase()}</option>)}
+              </select>
+            </Field>
+            <Field label="Security">
+              <select className="input" value={f.security} onChange={(e) => upd({ security: e.target.value })}>
+                {allowedSecs.map((s: string) => <option key={s} value={s}>{s.toUpperCase()}</option>)}
+              </select>
+            </Field>
+          </div>
+        </TabPanel>
 
-      <Section title="Sniffing">
-        <div className="flex items-center gap-3">
-          <Toggle checked={f.sniffing.enabled} onChange={(v) => updT('sniffing', { enabled: v })} />
-          <span className="text-sm text-aqua-text">Enable sniffing</span>
-        </div>
-        <Field label="Dest Override"><input className="input" value={f.sniffing.dest_override} onChange={(e) => updT('sniffing', { dest_override: e.target.value })} /></Field>
-      </Section>
+        <TabPanel value="security" className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Flow (VLESS only)">
+              <select className="input" value={f.flow} onChange={(e) => upd({ flow: e.target.value })}>
+                <option value="">None</option>
+                <option value="xtls-rprx-vision">xtls-rprx-vision</option>
+                <option value="xtls-rprx-direct">xtls-rprx-direct</option>
+              </select>
+            </Field>
+            <Field label="Fingerprint">
+              <select className="input" value={f.fp} onChange={(e) => upd({ fp: e.target.value })}>
+                <option value="chrome">Chrome</option>
+                <option value="firefox">Firefox</option>
+                <option value="safari">Safari</option>
+                <option value="edge">Edge</option>
+                <option value="360">360 Browser</option>
+                <option value="qq">QQ Browser</option>
+                <option value="ios">iOS</option>
+                <option value="android">Android</option>
+                <option value="random">Random</option>
+                <option value="randomized">Randomized</option>
+              </select>
+            </Field>
+          </div>
+          
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="SpiderX (REALITY)"><input className="input font-mono text-xs" value={f.spider_x} onChange={(e) => upd({ spider_x: e.target.value })} placeholder="/=" /></Field>
+            <Field label="Public Key (REALITY)"><input className="input font-mono text-xs" value={f.public_key} onChange={(e) => upd({ public_key: e.target.value })} placeholder="Auto-generated" /></Field>
+            <Field label="Short IDs (REALITY, comma)"><input className="input" value={f.short_ids} onChange={(e) => upd({ short_ids: e.target.value })} placeholder="auto" /></Field>
+          </div>
+          
+          <div className="flex items-center gap-3">
+            <Toggle checked={f.proxy_protocol} onChange={(v) => upd({ proxy_protocol: v })} />
+            <span className="text-sm text-aqua-text">Enable PROXY Protocol</span>
+          </div>
+        </TabPanel>
+
+        <TabPanel value="tls" className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Server Name (SNI)"><input className="input" value={f.tls.server_name} onChange={(e) => updT('tls', { server_name: e.target.value })} placeholder="example.com" /></Field>
+            <Field label="ALPN"><input className="input" value={f.tls.alpn} onChange={(e) => updT('tls', { alpn: e.target.value })} placeholder="h2,http/1.1" /></Field>
+            <Field label="Min Version"><input className="input" value={f.tls.min_version} onChange={(e) => updT('tls', { min_version: e.target.value })} placeholder="1.2" /></Field>
+            <Field label="Max Version"><input className="input" value={f.tls.max_version} onChange={(e) => updT('tls', { max_version: e.target.value })} placeholder="1.3" /></Field>
+            <Field label="Cert File"><input className="input" value={f.tls.cert_file} onChange={(e) => updT('tls', { cert_file: e.target.value })} placeholder="/path/to/cert.pem" /></Field>
+            <Field label="Key File"><input className="input" value={f.tls.key_file} onChange={(e) => updT('tls', { key_file: e.target.value })} placeholder="/path/to/key.pem" /></Field>
+          </div>
+        </TabPanel>
+
+        <TabPanel value="reality" className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Dest"><input className="input" value={f.reality.dest} onChange={(e) => updT('reality', { dest: e.target.value })} placeholder="1.1.1.1:443" /></Field>
+            <Field label="Server Names (comma)"><input className="input" value={f.reality.server_names} onChange={(e) => updT('reality', { server_names: e.target.value })} placeholder="www.cloudflare.com" /></Field>
+            <Field label="Private Key"><input className="input font-mono text-xs" value={f.reality.private_key} onChange={(e) => updT('reality', { private_key: e.target.value })} placeholder="Auto-generate" /></Field>
+            <Field label="Short IDs (comma)"><input className="input" value={f.reality.short_ids} onChange={(e) => updT('reality', { short_ids: e.target.value })} placeholder="auto" /></Field>
+            <Field label="Xver"><input type="number" className="input" value={f.reality.xver} onChange={(e) => updT('reality', { xver: +e.target.value })} min="0" max="1" /></Field>
+            <Field label="Show"><input className="input" type="checkbox" checked={f.reality.show} onChange={(e) => updT('reality', { show: e.target.checked })} /></Field>
+          </div>
+        </TabPanel>
+
+        <TabPanel value="transport" className="space-y-4">
+          {f.network === 'ws' && (
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Path"><input className="input" value={f.transport.path} onChange={(e) => updT('transport', { path: e.target.value })} placeholder="/" /></Field>
+              <Field label="Host"><input className="input" value={f.transport.host} onChange={(e) => updT('transport', { host: e.target.value })} placeholder="example.com" /></Field>
+            </div>
+          )}
+          {f.network === 'grpc' && (
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Service Name"><input className="input" value={f.transport.service_name} onChange={(e) => updT('transport', { service_name: e.target.value })} placeholder="grpc" /></Field>
+              <Field label="Mode">
+                <select className="input" value={f.transport.mode} onChange={(e) => updT('transport', { mode: e.target.value })}>
+                  <option value="">gun</option>
+                  <option value="multi">multi</option>
+                </select>
+              </Field>
+            </div>
+          )}
+          {f.network === 'httpupgrade' && (
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Path"><input className="input" value={f.transport.path} onChange={(e) => updT('transport', { path: e.target.value })} placeholder="/" /></Field>
+              <Field label="Host"><input className="input" value={f.transport.host} onChange={(e) => updT('transport', { host: e.target.value })} placeholder="example.com" /></Field>
+            </div>
+          )}
+          {f.network === 'splithttp' && (
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Path"><input className="input" value={f.transport.path} onChange={(e) => updT('transport', { path: e.target.value })} placeholder="/" /></Field>
+              <Field label="Mode"><input className="input" value={f.transport.mode} onChange={(e) => updT('transport', { mode: e.target.value })} placeholder="auto" /></Field>
+            </div>
+          )}
+        </TabPanel>
+
+        <TabPanel value="fallback" className="space-y-4">
+          <Field label="Fallback Config (JSON)">
+            <textarea className="input min-h-40 font-mono text-xs" value={f.fallback} onChange={(e) => upd({ fallback: e.target.value })} placeholder='{"dest": "80", "xver": 1}' />
+          </Field>
+          <p className="text-xs text-aqua-muted">{`Configure fallback for TLS/REALITY on port 443. Example: {"dest": "80", "xver": 1, "alpn": "h2,http/1.1"}`}</p>
+        </TabPanel>
+
+        <TabPanel value="mux" className="space-y-4">
+          <Field label="Multiplex Config (JSON)">
+            <textarea className="input min-h-40 font-mono text-xs" value={f.mux} onChange={(e) => upd({ mux: e.target.value })} placeholder='{"enabled": true, "concurrency": 8, "xudp_concurrency": 8}' />
+          </Field>
+          <p className="text-xs text-aqua-muted">Configure Mux settings for better performance.</p>
+        </TabPanel>
+
+        <TabPanel value="fingerprint" className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Fingerprint">
+              <select className="input" value={f.fp} onChange={(e) => upd({ fp: e.target.value })}>
+                <option value="chrome">Chrome</option>
+                <option value="firefox">Firefox</option>
+                <option value="safari">Safari</option>
+                <option value="edge">Edge</option>
+                <option value="360">360 Browser</option>
+                <option value="qq">QQ Browser</option>
+                <option value="ios">iOS</option>
+                <option value="android">Android</option>
+                <option value="random">Random</option>
+                <option value="randomized">Randomized</option>
+              </select>
+            </Field>
+          </div>
+          <p className="text-xs text-aqua-muted">TLS fingerprint for bypassing DPI. Randomized changes on each connection.</p>
+        </TabPanel>
+
+        <TabPanel value="advanced" className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Sniffing Enabled">
+              <Toggle checked={f.sniffing.enabled} onChange={(v) => updT('sniffing', { enabled: v })} />
+            </Field>
+            <Field label="Dest Override"><input className="input" value={f.sniffing.dest_override} onChange={(e) => updT('sniffing', { dest_override: e.target.value })} placeholder="http,tls,quic" /></Field>
+            <Field label="Allocate Strategy">
+              <select className="input" value={f.allocate.strategy} onChange={(e) => updT('allocate', { strategy: e.target.value })}>
+                <option value="always">Always</option>
+                <option value="random">Random</option>
+              </select>
+            </Field>
+            <Field label="Allocate Refresh (min)"><input type="number" className="input" value={f.allocate.refresh} onChange={(e) => updT('allocate', { refresh: +e.target.value })} /></Field>
+          </div>
+          
+          <Field label="Settings (JSON - Protocol Specific)">
+            <textarea className="input min-h-40 font-mono text-xs" value={f.settings} onChange={(e) => upd({ settings: e.target.value })} placeholder='{"clients": []}' />
+          </Field>
+          <p className="text-xs text-aqua-muted">Advanced protocol-specific settings in JSON format.</p>
+        </TabPanel>
+
+      </Tabs>
     </Modal>
   );
 };

@@ -139,3 +139,74 @@ export const Field: React.FC<{ label: string; children: React.ReactNode; hint?: 
     {hint && <div className="mt-1 text-xs text-aqua-muted">{hint}</div>}
   </div>
 );
+
+export const Tabs: React.FC<{ value: string; onChange: (v: string) => void; children: React.ReactNode }> = ({ value, onChange, children }) => (
+  <div className="space-y-4">
+    <div className="flex gap-2 border-b border-aqua-border" role="tablist">
+      {React.Children.map(children, (child) => {
+        if (React.isValidElement(child) && child.type === TabList) {
+          return React.cloneElement(child, { value, onChange });
+        }
+        return child;
+      })}
+    </div>
+    {React.Children.map(children, (child) => {
+      if (React.isValidElement(child) && child.type === TabPanel) {
+        return child.props.value === value ? child : null;
+      }
+      return child;
+    })}
+  </div>
+);
+
+export const TabList: React.FC<{ value: string; onChange: (v: string) => void; children: React.ReactNode }> = ({ value, onChange, children }) => (
+  <div className="flex gap-1" role="tablist">
+    {React.Children.map(children, (child) => {
+      if (React.isValidElement(child) && child.type === Tab) {
+        const isActive = child.props.value === value;
+        return React.cloneElement(child, { isActive, onClick: () => onChange(child.props.value) });
+      }
+      return child;
+    })}
+  </div>
+);
+
+export const Tab: React.FC<{ value: string; children: React.ReactNode; isActive?: boolean; onClick?: () => void }> = ({ value, children, isActive, onClick }) => (
+  <button
+    type="button"
+    role="tab"
+    aria-selected={isActive}
+    onClick={onClick}
+    className={clsx(
+      'px-4 py-2 text-sm font-medium rounded-t-xl transition-colors',
+      isActive ? 'bg-aqua-primary text-aqua-bg' : 'text-aqua-muted hover:text-aqua-text hover:bg-aqua-elevated'
+    )}
+  >
+    {children}
+  </button>
+);
+
+export const TabPanel: React.FC<{ value: string; children: React.ReactNode }> = ({ value, children }) => (
+  <div role="tabpanel" id={`panel-${value}`}>
+    {children}
+  </div>
+);
+
+export const Select: React.FC<{
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+  className?: string;
+  disabled?: boolean;
+}> = ({ value, onChange, options, className, disabled }) => (
+  <select
+    value={value}
+    onChange={(e) => onChange(e.target.value)}
+    disabled={disabled}
+    className={clsx('input', className)}
+  >
+    {options.map((opt) => (
+      <option key={opt.value} value={opt.value}>{opt.label}</option>
+    ))}
+  </select>
+);

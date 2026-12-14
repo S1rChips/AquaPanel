@@ -80,6 +80,13 @@ func BuildInbound(in *models.Inbound, clients []models.Client, serverName string
 			"destOverride": []string{"http", "tls", "quic"},
 		}
 	}
+	// allocate
+	if in.Allocate != nil && in.Allocate.Strategy != "" {
+		cfg.Allocate = map[string]any{
+			"strategy": in.Allocate.Strategy,
+			"refresh":  in.Allocate.Refresh,
+		}
+	}
 	return cfg, nil
 }
 
@@ -292,14 +299,208 @@ func buildWireGuardSettings() map[string]any {
 	}
 }
 
-// GenerateRealityKeypair returns a placeholder; real generation requires xray binary.
-func GenerateRealityKeypair() (pub, priv string) {
-	// We rely on the binary to generate keys; provide placeholder.
-	return "REGENERATE_VIA_XRAY", "REGENERATE_VIA_XRAY"
+// BuildOutbound translates a DB Outbound into an Xray OutboundConfig.
+func BuildOutbound(o *models.Outbound) (OutboundConfig, error) {
+	if o.Tag == "" || o.Protocol == "" {
+		return OutboundConfig{}, fmt.Errorf("tag and protocol required")
+	}
+	cfg := OutboundConfig{
+		Tag:      o.Tag,
+		Protocol: o.Protocol,
+		Settings: mapFromJSON(o.Settings),
+	}
+	if cfg.Settings == nil {
+		cfg.Settings = map[string]any{}
+	}
+	if o.StreamSettings != "" {
+		ss := mapFromJSON(o.StreamSettings)
+		if ss != nil {
+			cfg.StreamSettings = &StreamSettings{
+				Network:        getString(ss, "network"),
+				Security:       getString(ss, "security"),
+				TLSSettings:    buildTLSSettingsFromMap(ss["tlsSettings"]),
+				RealitySettings: buildRealitySettingsFromMap(ss["realitySettings"]),
+				WSSettings:     buildWSSettingsFromMap(ss["wsSettings"]),
+				GRPCSettings:   buildGRPCSettingsFromMap(ss["grpcSettings"]),
+				HTTPUPGSettings: buildHTTPUPGSettingsFromMap(ss["httpupgradeSettings"]),
+				XHTTPSettings:  buildXHTTPSettingsFromMap(ss["splithttpSettings"]),
+				Sockopt:        buildSockoptFromMap(ss["sockopt"]),
+			}
+		}
+	}
+	return cfg, nil
+}
+
+func getString(m map[string]any, key string) string {
+	if v, ok := m[key]; ok {
+		if s, ok := v.(string); ok {
+			return s
+		}
+	}
+	return ""
+}
+
+func buildTLSSettingsFromMap(v any) *TLSSettings {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	return &TLSSettings{
+		ServerName:       getString(m, "serverName"),
+		MinVersion:       getString(m, "minVersion"),
+		MaxVersion:       getString(m, "maxVersion"),
+		ALPN:             getStringArray(m, "alpn"),
+		CipherSuites:     getStringArray(m, "cipherSuites"),
+		RejectUnknownSNI: getBool(m, "rejectUnknownSNI"),
+	}
+}
+
+func buildRealitySettingsFromMap(v any) *RealitySettings {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	return &RealitySettings{
+		Show:        getBool(m, "show"),
+		Dest:        getString(m, "dest"),
+		Xver:        getInt(m, "xver"),
+		ServerNames: getStringArray(m, "serverNames"),
+		PrivateKey:  getString(m, "privateKey"),
+		ShortIds:    getStringArray(m, "shortIds"),
+		SpiderX:     getString(m, "spiderX"),
+	}
+}
+
+func buildWSSettingsFromMap(v any) *WSSettings {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	return &WSSettings{
+		Path:    getString(m, "path"),
+		Host:    getString(m, "host"),
+		Headers: getStringMap(m, "headers"),
+	}
+}
+
+func buildGRPCSettingsFromMap(v any) *GRPCSettings {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	return &GRPCSettings{
+		ServiceName: getString(m, "serviceName"),
+		MultiMode:   getBool(m, "multiMode"),
+	}
+}
+
+func buildHTTPUPGSettingsFromMap(v any) *HTTPUPGSettings {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	return &HTTPUPGSettings{
+		Path: getString(m, "path"),
+		Host: getString(m, "host"),
+	}
+}
+
+func buildXHTTPSettingsFromMap(v any) *XHTTPSettings {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	return &XHTTPSettings{
+		Path:  getString(m, "path"),
+		Host:  getString(m, "host"),
+		Mode:  getString(m, "mode"),
+		Extra: m,
+	}
+}
+
+func buildSockoptFromMap(v any) *Sockopt {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	return &Sockopt{
+		TCPFastOpen: getBool(m, "tcpFastOpen"),
+		TCPNoDelay:  getBool(m, "tcpNoDelay"),
+	}
+}
+
+func getBool(m map[string]any, key string) bool {
+	if v, ok := m[key]; ok {
+		if b, ok := v.(bool); ok {
+			return b
+		}
+	}
+	return false
+}
+
+func getInt(m map[string]any, key string) int {
+	if v, ok := m[key]; ok {
+		switch val := v.(type) {
+		case float64:
+			return int(val)
+		case int:
+			return val
+		}
+	}
+	return 0
+}
+
+func getStringArray(m map[string]any, key string) []string {
+	if v, ok := m[key]; ok {
+		if arr, ok := v.([]any); ok {
+			out := make([]string, 0, len(arr))
+			for _, item := range arr {
+				if s, ok := item.(string); ok {
+					out = append(out, s)
+				}
+			}
+			return out
+		}
+		if arr, ok := v.([]string); ok {
+			return arr
+		}
+	}
+	return nil
+}
+
+func getStringMap(m map[string]any, key string) map[string]string {
+	if v, ok := m[key]; ok {
+		if mm, ok := v.(map[string]any); ok {
+			out := make(map[string]string, len(mm))
+			for k, val := range mm {
+				if s, ok := val.(string); ok {
+					out[k] = s
+				}
+			}
+			return out
+		}
+	}
+	return nil
+}
+
+// BuildRoutingRule translates a DB RoutingRule into an Xray RoutingRule.
+func BuildRoutingRule(r *models.RoutingRule) RoutingRule {
+	return RoutingRule{
+		Type:        orDefault(r.Type, "field"),
+		InboundTag:  sliceFromCSV(r.InboundTags),
+		OutboundTag: r.OutboundTag,
+		Domain:      sliceFromCSV(r.Domain),
+		IP:          sliceFromCSV(r.IP),
+		Port:        r.Port,
+		Protocol:    sliceFromCSV(r.Protocol),
+		Network:     r.Network,
+		SourceIP:    sliceFromCSV(r.SourceIP),
+		SourcePort:  sliceFromCSV(r.SourcePort),
+	}
 }
 
 // GenerateFullConfig composes the entire xray config from DB state.
-func GenerateFullConfig(inbounds []models.Inbound, clientsByInbound map[uint][]models.Client, serverName string, apiPort int, apiTag, logLevel string) (*Config, error) {
+func GenerateFullConfig(inbounds []models.Inbound, clientsByInbound map[uint][]models.Client, serverName string, apiPort int, apiTag, logLevel string, outbounds []models.Outbound, routingRules []models.RoutingRule) (*Config, error) {
 	cfg := NewBaseConfig(apiPort, apiTag, logLevel)
 	for i := range inbounds {
 		in := &inbounds[i]
@@ -315,6 +516,30 @@ func GenerateFullConfig(inbounds []models.Inbound, clientsByInbound map[uint][]m
 			return nil, fmt.Errorf("inbound %s: %w", in.Remark, err)
 		}
 		cfg.Inbounds = append(cfg.Inbounds, ic)
+	}
+	// Add custom outbounds
+	for _, o := range outbounds {
+		if !o.Enable {
+			continue
+		}
+		oc, err := BuildOutbound(&o)
+		if err != nil {
+			return nil, fmt.Errorf("outbound %s: %w", o.Tag, err)
+		}
+		cfg.Outbounds = append(cfg.Outbounds, oc)
+	}
+	// Add custom routing rules
+	if len(routingRules) > 0 {
+		rules := make([]RoutingRule, 0, len(routingRules)+len(cfg.Routing.Rules))
+		// Preserve base rules (api, private ip)
+		rules = append(rules, cfg.Routing.Rules...)
+		for _, r := range routingRules {
+			if !r.Enable {
+				continue
+			}
+			rules = append(rules, BuildRoutingRule(&r))
+		}
+		cfg.Routing.Rules = rules
 	}
 	return cfg, nil
 }

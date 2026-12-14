@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Server, Users, Link2, Settings, Shield, CreditCard,
   Boxes, KeyRound, HardDriveDownload, ScrollText, Bot, Globe, LogOut,
   Menu, X, Search, Command, Bell, Cpu, ChevronRight, Droplet,
-  Heart, Copy, Check, Bitcoin, ExternalLink, Wallet
+  Heart, Copy, Check, Bitcoin, ExternalLink, Wallet, Globe as GlobeIcon
 } from 'lucide-react';
 import clsx from 'clsx';
 import { AuthProvider, useAuth } from './hooks/useAuth';
@@ -12,6 +12,8 @@ import { accountApi, dashboardApi, xrayApi } from './api/client';
 import LoginPage from './pages/Login';
 import DashboardPage from './pages/Dashboard';
 import InboundsPage from './pages/Inbounds';
+import OutboundsPage from './pages/Outbounds';
+import RoutingPage from './pages/Routing';
 import ClientsPage from './pages/Clients';
 import SubscriptionsPage from './pages/Subscriptions';
 import SettingsPage from './pages/Settings';
@@ -25,7 +27,7 @@ import LogsPage from './pages/Logs';
 import TelegramPage from './pages/Telegram';
 import AdminsPage from './pages/Admins';
 import CommandPalette from './components/CommandPalette';
-import { useQuery } from '@tanstack/react-query';
+import LanguageSelector from './components/LanguageSelector';
 
 const DONATION_WALLETS = {
   TON: {
@@ -52,6 +54,7 @@ const DONATION_WALLETS = {
 };
 
 const LiveStatusBadge: React.FC = () => {
+  const { t } = useI18n();
   const [now, setNow] = useState(new Date());
 
   const { data } = useQuery({
@@ -71,7 +74,7 @@ const LiveStatusBadge: React.FC = () => {
   return (
     <div className="hidden items-center gap-2 rounded-xl border border-aqua-border bg-aqua-elevated/60 px-3 py-2 text-xs sm:flex">
       <span className={`h-1.5 w-1.5 rounded-full ${running ? 'bg-emerald-400 animate-pulse' : 'bg-aqua-muted'}`} />
-      <span className={running ? 'text-emerald-300' : 'text-aqua-muted'}>Xray {state}</span>
+      <span className={running ? 'text-emerald-300' : 'text-aqua-muted'}>{t('common.xray')} {state}</span>
       <span className="text-aqua-border">·</span>
       <span className="font-mono text-aqua-muted tabular-nums">{now.toLocaleTimeString()}</span>
     </div>
@@ -79,6 +82,7 @@ const LiveStatusBadge: React.FC = () => {
 };
 
 const DonationModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const { t } = useI18n();
   const [selected, setSelected] = useState<keyof typeof DONATION_WALLETS>('TON');
   const [copied, setCopied] = useState(false);
 
@@ -109,10 +113,10 @@ const DonationModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           <div>
             <div className="flex items-center gap-2 text-lg font-bold text-aqua-text">
               <Heart className="h-5 w-5 text-pink-400" />
-              Support AquaPanel
+              {t('donation.title')}
             </div>
             <p className="mt-1 text-xs text-aqua-muted">
-              Support the development with crypto.
+              {t('donation.subtitle')}
             </p>
           </div>
 
@@ -152,7 +156,7 @@ const DonationModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
         <div className="px-5 pb-5">
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-medium text-aqua-muted">Wallet Address</span>
+            <span className="text-xs font-medium text-aqua-muted">{t('donation.walletAddress')}</span>
             <span className="text-[10px] text-aqua-primary">{wallet.network}</span>
           </div>
 
@@ -170,19 +174,18 @@ const DonationModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             {copied ? (
               <>
                 <Check className="h-4 w-4" />
-                Address Copied
+                {t('donation.copied')}
               </>
             ) : (
               <>
                 <Copy className="h-4 w-4" />
-                Copy Wallet Address
+                {t('donation.copyAddress')}
               </>
             )}
           </button>
 
           <p className="mt-3 text-center text-[10px] leading-5 text-aqua-muted">
-            Make sure to use the correct network when sending your donation.
-            Sending funds through an unsupported network may result in permanent loss.
+            {t('donation.networkWarning')}
           </p>
         </div>
       </div>
@@ -190,50 +193,53 @@ const DonationModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   );
 };
 
-const NAV = [
+const NAV = (t: (key: string) => string) => [
   {
-    section: 'Overview',
+    section: t('nav.overview'),
     items: [
-      { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-      { to: '/xray', label: 'Xray Engine', icon: Cpu },
+      { to: '/', label: t('nav.dashboard'), icon: LayoutDashboard },
+      { to: '/xray', label: t('nav.xrayEngine'), icon: Cpu },
     ]
   },
   {
-    section: 'Proxy',
+    section: t('nav.proxy'),
     items: [
-      { to: '/inbounds', label: 'Inbounds', icon: Server },
-      { to: '/clients', label: 'Clients', icon: Users },
-      { to: '/subscriptions', label: 'Subscriptions', icon: Link2 },
+      { to: '/inbounds', label: t('nav.inbounds'), icon: Server },
+      { to: '/outbounds', label: t('nav.outbounds'), icon: GlobeIcon },
+      { to: '/routing', label: t('nav.routingRules'), icon: Link2 },
+      { to: '/clients', label: t('nav.clients'), icon: Users },
+      { to: '/subscriptions', label: t('nav.subscriptions'), icon: Link2 },
     ]
   },
   {
-    section: 'Commerce',
+    section: t('nav.commerce'),
     items: [
-      { to: '/packages', label: 'Packages', icon: Boxes },
-      { to: '/orders', label: 'Orders', icon: CreditCard },
+      { to: '/packages', label: t('nav.packages'), icon: Boxes },
+      { to: '/orders', label: t('nav.orders'), icon: CreditCard },
     ]
   },
   {
-    section: 'Infrastructure',
+    section: t('nav.infrastructure'),
     items: [
-      { to: '/nodes', label: 'Nodes', icon: Globe },
-      { to: '/certificates', label: 'SSL / Domains', icon: Shield },
-      { to: '/backups', label: 'Backups', icon: HardDriveDownload },
-      { to: '/logs', label: 'Logs', icon: ScrollText },
+      { to: '/nodes', label: t('nav.nodes'), icon: GlobeIcon },
+      { to: '/certificates', label: t('nav.certificates'), icon: Shield },
+      { to: '/backups', label: t('nav.backups'), icon: HardDriveDownload },
+      { to: '/logs', label: t('nav.logs'), icon: ScrollText },
     ]
   },
   {
-    section: 'System',
+    section: t('nav.system'),
     items: [
-      { to: '/telegram', label: 'Telegram Bot', icon: Bot },
-      { to: '/admins', label: 'Administrators', icon: KeyRound },
-      { to: '/settings', label: 'Settings', icon: Settings },
+      { to: '/telegram', label: t('nav.telegramBot'), icon: Bot },
+      { to: '/admins', label: t('nav.administrators'), icon: KeyRound },
+      { to: '/settings', label: t('nav.settings'), icon: Settings },
     ]
   },
 ];
 
 const Shell: React.FC = () => {
   const { user, loading, logout } = useAuth();
+  const { t } = useI18n();
   const loc = useLocation();
   const nav = useNavigate();
 
@@ -304,7 +310,7 @@ const Shell: React.FC = () => {
 
           <div>
             <div className="text-sm font-bold gradient-text">AquaPanel</div>
-            <div className="text-[10px] uppercase tracking-wider text-aqua-muted">Xray Control</div>
+            <div className="text-[10px] uppercase tracking-wider text-aqua-muted">{t('common.xrayControl')}</div>
           </div>
 
           <button className="ml-auto text-aqua-muted lg:hidden" onClick={() => setSidebarOpen(false)}>
@@ -313,7 +319,7 @@ const Shell: React.FC = () => {
         </div>
 
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-          {NAV.map((group) => (
+          {NAV(t).map((group) => (
             <div key={group.section}>
               <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-aqua-muted/70">
                 {group.section}
@@ -354,8 +360,8 @@ const Shell: React.FC = () => {
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-aqua-text">Donate</div>
-              <div className="text-[10px] text-aqua-muted">Support development</div>
+              <div className="text-sm font-semibold text-aqua-text">{t('common.donate')}</div>
+              <div className="text-[10px] text-aqua-muted">{t('common.supportDevelopment')}</div>
             </div>
 
             <ChevronRight className="h-4 w-4 text-aqua-muted transition group-hover:translate-x-1 group-hover:text-pink-400" />
@@ -371,7 +377,7 @@ const Shell: React.FC = () => {
               <div className="text-[11px] capitalize text-aqua-muted">{user.role}</div>
             </div>
 
-            <button onClick={logout} className="text-aqua-muted hover:text-red-300" title="Sign out">
+            <button onClick={logout} className="text-aqua-muted hover:text-red-300" title={t('common.signOut')}>
               <LogOut className="h-4 w-4" />
             </button>
           </div>
@@ -396,7 +402,7 @@ const Shell: React.FC = () => {
             className="group flex w-full max-w-md items-center gap-2 rounded-xl border border-aqua-border bg-aqua-bg/60 px-3 py-2 text-sm text-aqua-muted transition hover:border-aqua-primary/40 hover:text-aqua-text"
           >
             <Search className="h-4 w-4" />
-            <span>Search or jump to…</span>
+            <span>{t('common.searchJump')}</span>
 
             <span className="ml-auto flex items-center gap-1 rounded-md border border-aqua-border px-1.5 py-0.5 text-[10px]">
               <Command className="h-3 w-3" />K
@@ -418,13 +424,13 @@ const Shell: React.FC = () => {
               {notifOpen && (
                 <div className="card-elevated absolute right-0 z-50 mt-2 w-80 p-2">
                   <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-aqua-muted">
-                    Notifications
+                    {t('common.notifications')}
                   </div>
 
                   <div className="max-h-80 overflow-y-auto">
                     {notifs.length === 0 && (
                       <div className="px-3 py-6 text-center text-sm text-aqua-muted">
-                        No notifications
+                        {t('common.noNotifications')}
                       </div>
                     )}
 
@@ -440,6 +446,7 @@ const Shell: React.FC = () => {
             </div>
 
             <LiveStatusBadge />
+            <LanguageSelector />
           </div>
         </header>
 
@@ -448,6 +455,8 @@ const Shell: React.FC = () => {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/xray" element={<XrayPage />} />
             <Route path="/inbounds" element={<InboundsPage />} />
+            <Route path="/outbounds" element={<OutboundsPage />} />
+            <Route path="/routing" element={<RoutingPage />} />
             <Route path="/clients" element={<ClientsPage />} />
             <Route path="/subscriptions" element={<SubscriptionsPage />} />
             <Route path="/packages" element={<PackagesPage />} />

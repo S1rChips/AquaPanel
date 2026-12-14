@@ -1620,16 +1620,299 @@ func (h *Handlers) UpdateBotSettings(c *gin.Context) {
 
 // ====== helpers ======
 
-func (h *Handlers) logActivity(c *gin.Context, action, resource string, rid uint, details string) {
-	a := models.ActivityLog{
-		AdminID:     adminID(c),
-		Action:      action,
-		Resource:    resource,
-		ResourceID:  rid,
-		Details:     details,
-		IP:          c.ClientIP(),
+// ====== Outbounds ======
+
+type outboundDTO struct {
+	ID            uint   `json:"id"`
+	Tag           string `json:"tag"`
+	Protocol      string `json:"protocol"`
+	Settings      string `json:"settings"`
+	StreamSettings string `json:"stream_settings"`
+	Remark        string `json:"remark"`
+	Enable        bool   `json:"enable"`
+}
+
+func (d *outboundDTO) toModel() *models.Outbound {
+	return &models.Outbound{
+		Tag:            d.Tag,
+		Protocol:       d.Protocol,
+		Settings:       d.Settings,
+		StreamSettings: d.StreamSettings,
+		Remark:         d.Remark,
+		Enable:         d.Enable,
 	}
-	h.DB.Create(&a)
+}
+
+func (h *Handlers) ListOutbounds(c *gin.Context) {
+	var outbounds []models.Outbound
+	h.DB.Order("id desc").Find(&outbounds)
+	ok(c, outbounds)
+}
+
+func (h *Handlers) GetOutbound(c *gin.Context) {
+	id := c.Param("id")
+	var o models.Outbound
+	if err := h.DB.First(&o, id).Error; err != nil {
+		fail(c, 404, "not found")
+		return
+	}
+	ok(c, o)
+}
+
+func (h *Handlers) CreateOutbound(c *gin.Context) {
+	var dto outboundDTO
+	if err := c.BindJSON(&dto); err != nil {
+		fail(c, 400, "invalid body: "+err.Error())
+		return
+	}
+	if dto.Tag == "" || dto.Protocol == "" {
+		fail(c, 400, "tag and protocol required")
+		return
+	}
+	o := dto.toModel()
+	if err := h.DB.Create(o).Error; err != nil {
+		fail(c, 500, err.Error())
+		return
+	}
+	h.regenerate()
+	h.logActivity(c, "create_outbound", "outbound", o.ID, o.Tag)
+	ok(c, o)
+}
+
+func (h *Handlers) UpdateOutbound(c *gin.Context) {
+	id := c.Param("id")
+	var o models.Outbound
+	if err := h.DB.First(&o, id).Error; err != nil {
+		fail(c, 404, "not found")
+		return
+	}
+	var dto outboundDTO
+	if err := c.BindJSON(&dto); err != nil {
+		fail(c, 400, "invalid body: "+err.Error())
+		return
+	}
+	updated := dto.toModel()
+	updated.ID = o.ID
+	if err := h.DB.Save(&updated).Error; err != nil {
+		fail(c, 500, err.Error())
+		return
+	}
+	h.regenerate()
+	h.logActivity(c, "update_outbound", "outbound", o.ID, o.Tag)
+	ok(c, updated)
+}
+
+func (h *Handlers) DeleteOutbound(c *gin.Context) {
+	id := c.Param("id")
+	if err := h.DB.Delete(&models.Outbound{}, id).Error; err != nil {
+		fail(c, 500, err.Error())
+		return
+	}
+	h.regenerate()
+	h.logActivity(c, "delete_outbound", "outbound", 0, id)
+	ok(c, nil)
+}
+
+func (h *Handlers) ToggleOutbound(c *gin.Context) {
+	id := c.Param("id")
+	var o models.Outbound
+	if err := h.DB.First(&o, id).Error; err != nil {
+		fail(c, 404, "not found")
+		return
+	}
+	o.Enable = !o.Enable
+	h.DB.Save(&o)
+	h.regenerate()
+	ok(c, o)
+}
+
+func (h *Handlers) BulkOutboundOps(c *gin.Context) {
+	var body struct {
+		IDs []uint `json:"ids"`
+		Op  string `json:"op"`
+	}
+	if err := c.BindJSON(&body); err != nil {
+		fail(c, 400, "invalid body")
+		return
+	}
+	switch body.Op {
+	case "enable":
+		h.DB.Model(&models.Outbound{}).Where("id IN ?", body.IDs).Update("enable", true)
+	case "disable":
+		h.DB.Model(&models.Outbound{}).Where("id IN ?", body.IDs).Update("enable", false)
+	case "delete":
+		h.DB.Where("id IN ?", body.IDs).Delete(&models.Outbound{})
+	default:
+		fail(c, 400, "unknown op")
+		return
+	}
+	h.regenerate()
+	ok(c, nil)
+}
+
+// ====== Routing Rules ======
+
+type routingRuleDTO struct {
+	ID          uint   `json:"id"`
+	Type        string `json:"type"`
+	InboundTags string `json:"inbound_tags"`
+	OutboundTag string `json:"outbound_tag"`
+	Domain      string `json:"domain"`
+	IP          string `json:"ip"`
+	Port        string `json:"port"`
+	Protocol    string `json:"protocol"`
+	Network     string `json:"network"`
+	SourceIP    string `json:"source_ip"`
+	SourcePort  string `json:"source_port"`
+	Remark      string `json:"remark"`
+	Enable      bool   `json:"enable"`
+	Priority    int    `json:"priority"`
+}
+
+func (d *routingRuleDTO) toModel() *models.RoutingRule {
+	return &models.RoutingRule{
+		Type:         d.Type,
+		InboundTags:  d.InboundTags,
+		OutboundTag:  d.OutboundTag,
+		Domain:       d.Domain,
+		IP:           d.IP,
+		Port:         d.Port,
+		Protocol:     d.Protocol,
+		Network:      d.Network,
+		SourceIP:     d.SourceIP,
+		SourcePort:   d.SourcePort,
+		Remark:       d.Remark,
+		Enable:       d.Enable,
+		Priority:     d.Priority,
+	}
+}
+
+func (h *Handlers) ListRoutingRules(c *gin.Context) {
+	var rules []models.RoutingRule
+	h.DB.Order("priority asc, id asc").Find(&rules)
+	ok(c, rules)
+}
+
+func (h *Handlers) GetRoutingRule(c *gin.Context) {
+	id := c.Param("id")
+	var r models.RoutingRule
+	if err := h.DB.First(&r, id).Error; err != nil {
+		fail(c, 404, "not found")
+		return
+	}
+	ok(c, r)
+}
+
+func (h *Handlers) CreateRoutingRule(c *gin.Context) {
+	var dto routingRuleDTO
+	if err := c.BindJSON(&dto); err != nil {
+		fail(c, 400, "invalid body: "+err.Error())
+		return
+	}
+	if dto.Type == "" || dto.OutboundTag == "" {
+		fail(c, 400, "type and outbound_tag required")
+		return
+	}
+	r := dto.toModel()
+	if err := h.DB.Create(r).Error; err != nil {
+		fail(c, 500, err.Error())
+		return
+	}
+	h.regenerate()
+	h.logActivity(c, "create_routing_rule", "routing_rule", r.ID, r.Remark)
+	ok(c, r)
+}
+
+func (h *Handlers) UpdateRoutingRule(c *gin.Context) {
+	id := c.Param("id")
+	var r models.RoutingRule
+	if err := h.DB.First(&r, id).Error; err != nil {
+		fail(c, 404, "not found")
+		return
+	}
+	var dto routingRuleDTO
+	if err := c.BindJSON(&dto); err != nil {
+		fail(c, 400, "invalid body: "+err.Error())
+		return
+	}
+	updated := dto.toModel()
+	updated.ID = r.ID
+	if err := h.DB.Save(&updated).Error; err != nil {
+		fail(c, 500, err.Error())
+		return
+	}
+	h.regenerate()
+	h.logActivity(c, "update_routing_rule", "routing_rule", r.ID, r.Remark)
+	ok(c, updated)
+}
+
+func (h *Handlers) DeleteRoutingRule(c *gin.Context) {
+	id := c.Param("id")
+	if err := h.DB.Delete(&models.RoutingRule{}, id).Error; err != nil {
+		fail(c, 500, err.Error())
+		return
+	}
+	h.regenerate()
+	h.logActivity(c, "delete_routing_rule", "routing_rule", 0, id)
+	ok(c, nil)
+}
+
+func (h *Handlers) ToggleRoutingRule(c *gin.Context) {
+	id := c.Param("id")
+	var r models.RoutingRule
+	if err := h.DB.First(&r, id).Error; err != nil {
+		fail(c, 404, "not found")
+		return
+	}
+	r.Enable = !r.Enable
+	h.DB.Save(&r)
+	h.regenerate()
+	ok(c, r)
+}
+
+func (h *Handlers) BulkRoutingOps(c *gin.Context) {
+	var body struct {
+		IDs []uint `json:"ids"`
+		Op  string `json:"op"`
+	}
+	if err := c.BindJSON(&body); err != nil {
+		fail(c, 400, "invalid body")
+		return
+	}
+	switch body.Op {
+	case "enable":
+		h.DB.Model(&models.RoutingRule{}).Where("id IN ?", body.IDs).Update("enable", true)
+	case "disable":
+		h.DB.Model(&models.RoutingRule{}).Where("id IN ?", body.IDs).Update("enable", false)
+	case "delete":
+		h.DB.Where("id IN ?", body.IDs).Delete(&models.RoutingRule{})
+	default:
+		fail(c, 400, "unknown op")
+		return
+	}
+	h.regenerate()
+	ok(c, nil)
+}
+
+func (h *Handlers) ReorderRoutingRules(c *gin.Context) {
+	var body struct {
+		IDs []uint `json:"ids"`
+	}
+	if err := c.BindJSON(&body); err != nil {
+		fail(c, 400, "invalid body")
+		return
+	}
+	tx := h.DB.Begin()
+	for i, id := range body.IDs {
+		if err := tx.Model(&models.RoutingRule{}).Where("id = ?", id).Update("priority", i).Error; err != nil {
+			tx.Rollback()
+			fail(c, 500, err.Error())
+			return
+		}
+	}
+	tx.Commit()
+	h.regenerate()
+	ok(c, nil)
 }
 
 func (h *Handlers) regenerate() {

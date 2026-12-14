@@ -8,7 +8,7 @@ GO       ?= go
 GOFLAGS  := -trimpath -ldflags="$(LDFLAGS)"
 WEB_DIR  := web/dist
 
-.PHONY: all build build-all release frontend backend test clean deps tidy fmt vet
+.PHONY: all build build-all release frontend backend install-amd64 install-arm64 install-all test clean deps tidy fmt vet
 
 all: frontend backend
 
@@ -19,7 +19,7 @@ tidy:
 	$(GO) mod tidy
 
 frontend:
-	cd web && npm install && npm run build
+	cd web && bun install && bun run build
 
 backend:
 	$(GO) build $(GOFLAGS) -o build/$(APP) ./cmd/aquapanel
@@ -30,6 +30,24 @@ build-all: frontend
 	mkdir -p build
 	GOOS=linux GOARCH=amd64 $(GO) build $(GOFLAGS) -o build/$(APP)-linux-amd64 ./cmd/aquapanel
 	GOOS=linux GOARCH=arm64 $(GO) build $(GOFLAGS) -o build/$(APP)-linux-arm64 ./cmd/aquapanel
+
+# .install format builds (self-extracting installers)
+install-amd64: frontend
+	mkdir -p build/install-amd64
+	GOOS=linux GOARCH=amd64 $(GO) build $(GOFLAGS) -o build/install-amd64/$(APP) ./cmd/aquapanel
+	cp -r scripts/install/* build/install-amd64/
+	cd build/install-amd64 && tar -czf ../$(APP)-$(VERSION)-linux-amd64.install --transform='s,^,install/,' .
+	@echo "Created: build/$(APP)-$(VERSION)-linux-amd64.install"
+
+install-arm64: frontend
+	mkdir -p build/install-arm64
+	GOOS=linux GOARCH=arm64 $(GO) build $(GOFLAGS) -o build/install-arm64/$(APP) ./cmd/aquapanel
+	cp -r scripts/install/* build/install-arm64/
+	cd build/install-arm64 && tar -czf ../$(APP)-$(VERSION)-linux-arm64.install --transform='s,^,install/,' .
+	@echo "Created: build/$(APP)-$(VERSION)-linux-arm64.install"
+
+install-all: install-amd64 install-arm64
+	@echo "Both .install packages created in build/"
 
 release: build-all
 	mkdir -p release

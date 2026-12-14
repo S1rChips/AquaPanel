@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import './styles/index.css';
 import { ToastProvider } from './components/Toast';
+import { I18nProvider } from './i18n';
 
 const qc = new QueryClient({
   defaultOptions: {
@@ -21,7 +22,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={qc}>
       <BrowserRouter>
         <ToastProvider>
-          <App />
+          <I18nProvider>
+            <App />
+          </I18nProvider>
         </ToastProvider>
       </BrowserRouter>
     </QueryClientProvider>

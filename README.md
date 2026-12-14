@@ -82,8 +82,8 @@ AquaPanel ships as a **single self-extracting installer** — one file, no extra
 Download the installer for your architecture, then:
 
 ```bash
-chmod +x aquapanel-1.0.0-linux-amd64.install
-sudo ./aquapanel-1.0.0-linux-amd64.install
+chmod +x aquapanel-[VERSION]-linux-amd64.install
+sudo ./aquapanel-[VERSION]-linux-amd64.install
 ```
 
 The installer will:
@@ -108,8 +108,8 @@ The installer will:
 
 | File | Architecture | Use case |
 |------|--------------|----------|
-| `aquapanel-1.0.0-linux-amd64.install` | x86-64 | Most VPS / dedicated servers (Intel, AMD) |
-| `aquapanel-1.0.0-linux-arm64.install` | ARM64 | Raspberry Pi 4/5, AWS Graviton, Ampere, Oracle ARM |
+| `aquapanel-[VERSION]-linux-amd64.install` | x86-64 | Most VPS / dedicated servers (Intel, AMD) |
+| `aquapanel-[VERSION]-linux-arm64.install` | ARM64 | Raspberry Pi 4/5, AWS Graviton, Ampere, Oracle ARM |
 
 Not sure? Run `uname -m` on your server — `x86_64` → amd64, `aarch64` → arm64.
 
@@ -285,10 +285,10 @@ make build
 
 # Or step by step:
 cd web && npm install && npm run build && cd ..
-go build -ldflags="-X main.version=1.0.0" -o build/aquapanel ./cmd/aquapanel
+go build -ldflags="-X main.version=1.0.3" -o build/aquapanel ./cmd/aquapanel
 
 # Cross-compile:
-GOOS=linux GOARCH=arm64 go build -ldflags="-X main.version=1.0.0" \
+GOOS=linux GOARCH=arm64 go build -ldflags="-X main.version=1.0.3" \
   -o build/aquapanel-linux-arm64 ./cmd/aquapanel
 ```
 
@@ -386,7 +386,7 @@ sudo systemctl start aquapanel
 ### Reset everything and start fresh
 ```bash
 sudo aquapanel uninstall --purge
-sudo ./aquapanel-1.0.0-linux-amd64.install
+sudo ./aquapanel-1.0.3-linux-amd64.install
 ```
 
 ---

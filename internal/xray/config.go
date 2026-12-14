@@ -8,17 +8,17 @@ import (
 
 // Config represents an Xray-core configuration document.
 type Config struct {
-	Log           *LogConfig               `json:"log,omitempty"`
-	API           *APIConfig               `json:"api,omitempty"`
-	Inbounds      []InboundConfig          `json:"inbounds"`
-	Outbounds     []OutboundConfig         `json:"outbounds"`
-	Routing       *RoutingConfig           `json:"routing,omitempty"`
-	Policy        *PolicyConfig            `json:"policy,omitempty"`
-	Transport     map[string]any           `json:"transport,omitempty"`
-	Stats         *StatsConfig             `json:"stats,omitempty"`
-	Reverse       map[string]any           `json:"reverse,omitempty"`
-	Fakedns       []map[string]any         `json:"fakedns,omitempty"`
-	Observatory   *ObservatoryConfig       `json:"observatory,omitempty"`
+	Log             *LogConfig               `json:"log,omitempty"`
+	API             *APIConfig               `json:"api,omitempty"`
+	Inbounds        []InboundConfig          `json:"inbounds"`
+	Outbounds       []OutboundConfig         `json:"outbounds"`
+	Routing         *RoutingConfig           `json:"routing,omitempty"`
+	Policy          *PolicyConfig            `json:"policy,omitempty"`
+	Transport       map[string]any           `json:"transport,omitempty"`
+	Stats           *StatsConfig             `json:"stats,omitempty"`
+	Reverse         map[string]any           `json:"reverse,omitempty"`
+	Fakedns         []map[string]any         `json:"fakedns,omitempty"`
+	Observatory     *ObservatoryConfig       `json:"observatory,omitempty"`
 	BurstObservatory *BurstObservatoryConfig `json:"burstObservatory,omitempty"`
 }
 
@@ -37,10 +37,10 @@ type APIConfig struct {
 type StatsConfig struct{}
 
 type ObservatoryConfig struct {
-	Tag         string `json:"tag"`
-	Subject     []string `json:"subject"`
+	Tag          string `json:"tag"`
+	Subject      []string `json:"subject"`
 	ProbeInterval string `json:"probeInterval"`
-	ProbeURL    string `json:"probeUrl"`
+	ProbeURL     string `json:"probeUrl"`
 }
 
 type BurstObservatoryConfig struct {
@@ -146,6 +146,9 @@ type RoutingRule struct {
 	IP          []string `json:"ip,omitempty"`
 	Port        string   `json:"port,omitempty"`
 	Protocol    []string `json:"protocol,omitempty"`
+	Network     string   `json:"network,omitempty"`
+	SourceIP    []string `json:"sourceIP,omitempty"`
+	SourcePort  []string `json:"sourcePort,omitempty"`
 }
 
 type PolicyConfig struct {
@@ -353,6 +356,30 @@ func sliceFromCSV(s string) []string {
 		if p != "" {
 			out = append(out, p)
 		}
+	}
+	return out
+}
+
+// sliceFromJSON parses a JSON array string
+func sliceFromJSON(s string) []string {
+	if s == "" {
+		return nil
+	}
+	var out []string
+	if err := json.Unmarshal([]byte(s), &out); err != nil {
+		return sliceFromCSV(s)
+	}
+	return out
+}
+
+// mapFromJSON parses a JSON object string
+func mapFromJSON(s string) map[string]any {
+	if s == "" {
+		return nil
+	}
+	var out map[string]any
+	if err := json.Unmarshal([]byte(s), &out); err != nil {
+		return nil
 	}
 	return out
 }

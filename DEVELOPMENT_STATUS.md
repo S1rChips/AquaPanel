@@ -1,6 +1,6 @@
 # AquaPanel Development Status
 
-**Version:** 1.0.0  
+**Version:** 1.0.3
 **Last updated:** 2026-12-13
 
 ## ✅ Completed

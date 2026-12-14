@@ -104,6 +104,29 @@ export const inboundApi = {
   qrUrl: (id: number) => `/api/inbounds/${id}/qr`,
 };
 
+// ====== Outbounds ======
+export const outboundApi = {
+  list: () => api.get<any[]>('/outbounds'),
+  get: (id: number) => api.get<any>(`/outbounds/${id}`),
+  create: (body: any) => api.post<any>('/outbounds', body),
+  update: (id: number, body: any) => api.put<any>(`/outbounds/${id}`, body),
+  delete: (id: number) => api.del(`/outbounds/${id}`),
+  toggle: (id: number) => api.post<any>(`/outbounds/${id}/toggle`),
+  bulk: (ids: number[], op: string) => api.post('/outbounds/bulk', { ids, op }),
+};
+
+// ====== Routing Rules ======
+export const routingApi = {
+  list: () => api.get<any[]>('/routing-rules'),
+  get: (id: number) => api.get<any>(`/routing-rules/${id}`),
+  create: (body: any) => api.post<any>('/routing-rules', body),
+  update: (id: number, body: any) => api.put<any>(`/routing-rules/${id}`, body),
+  delete: (id: number) => api.del(`/routing-rules/${id}`),
+  toggle: (id: number) => api.post<any>(`/routing-rules/${id}/toggle`),
+  bulk: (ids: number[], op: string) => api.post('/routing-rules/bulk', { ids, op }),
+  reorder: (ids: number[]) => api.post('/routing-rules/reorder', { ids }),
+};
+
 // ====== Clients ======
 export const clientApi = {
   listByInbound: (id: number) => api.get<any[]>(`/inbounds/${id}/clients`),

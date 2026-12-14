@@ -3,7 +3,7 @@
 # Usage: bash install.sh [version]
 set -euo pipefail
 
-APP_VERSION="${1:-1.0.0}"
+APP_VERSION="${1:-1.0.3}"
 APP="aquapanel"
 INSTALL_DIR="/usr/local/bin"
 DATA_DIR="/var/lib/aquapanel"
