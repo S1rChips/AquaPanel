@@ -3,11 +3,12 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import {
   LayoutDashboard, Server, Users, Link2, Settings, Shield, CreditCard,
   Boxes, KeyRound, HardDriveDownload, ScrollText, Bot, Globe, LogOut,
-  Menu, X, Search, Command, Bell, Cpu, ChevronRight, Droplet
+  Menu, X, Search, Command, Bell, Cpu, ChevronRight, Droplet,
+  Heart, Copy, Check, Bitcoin, ExternalLink, Wallet
 } from 'lucide-react';
 import clsx from 'clsx';
 import { AuthProvider, useAuth } from './hooks/useAuth';
-import { accountApi, dashboardApi } from './api/client';
+import { accountApi, dashboardApi, xrayApi } from './api/client';
 import LoginPage from './pages/Login';
 import DashboardPage from './pages/Dashboard';
 import InboundsPage from './pages/Inbounds';
@@ -24,18 +25,49 @@ import LogsPage from './pages/Logs';
 import TelegramPage from './pages/Telegram';
 import AdminsPage from './pages/Admins';
 import CommandPalette from './components/CommandPalette';
-import { xrayApi } from './api/client';
 import { useQuery } from '@tanstack/react-query';
+
+const DONATION_WALLETS = {
+  TON: {
+    name: 'Toncoin',
+    symbol: 'TON',
+    address: 'UQA0ql9HVIbdIEAvEu6drDXbQ4OCe3Hq0l66S0wVZZ2OWS87',
+    color: 'text-sky-400',
+    network: 'TON Network'
+  },
+  BTC: {
+    name: 'Bitcoin',
+    symbol: 'BTC',
+    address: '1QiXA3ou3Fu6u9VMH3zaqz84qhvRQTsPK',
+    color: 'text-orange-400',
+    network: 'Bitcoin Network'
+  },
+  USDT: {
+    name: 'Tether',
+    symbol: 'USDT',
+    address: 'TBhDqmBd69g1cK16SiUaWBurD8xsDBnxZH',
+    color: 'text-emerald-400',
+    network: 'TRC20'
+  }
+};
 
 const LiveStatusBadge: React.FC = () => {
   const [now, setNow] = useState(new Date());
-  const { data } = useQuery({ queryKey: ['xray-status-mini'], queryFn: () => xrayApi.status(), refetchInterval: 5000 });
+
+  const { data } = useQuery({
+    queryKey: ['xray-status-mini'],
+    queryFn: () => xrayApi.status(),
+    refetchInterval: 5000
+  });
+
   const state = data?.data?.state || 'unknown';
   const running = state === 'running';
+
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
+
   return (
     <div className="hidden items-center gap-2 rounded-xl border border-aqua-border bg-aqua-elevated/60 px-3 py-2 text-xs sm:flex">
       <span className={`h-1.5 w-1.5 rounded-full ${running ? 'bg-emerald-400 animate-pulse' : 'bg-aqua-muted'}`} />
@@ -46,40 +78,169 @@ const LiveStatusBadge: React.FC = () => {
   );
 };
 
+const DonationModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const [selected, setSelected] = useState<keyof typeof DONATION_WALLETS>('TON');
+  const [copied, setCopied] = useState(false);
+
+  const wallet = DONATION_WALLETS[selected];
+
+  const copyAddress = async () => {
+    if (!wallet.address || wallet.address.startsWith('YOUR_')) return;
+
+    try {
+      await navigator.clipboard.writeText(wallet.address);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-aqua-border bg-aqua-surface shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-aqua-border p-5">
+          <div>
+            <div className="flex items-center gap-2 text-lg font-bold text-aqua-text">
+              <Heart className="h-5 w-5 text-pink-400" />
+              Support AquaPanel
+            </div>
+            <p className="mt-1 text-xs text-aqua-muted">
+              Support the development with crypto.
+            </p>
+          </div>
+
+          <button onClick={onClose} className="rounded-lg p-2 text-aqua-muted hover:bg-aqua-elevated">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 p-5">
+          {(Object.keys(DONATION_WALLETS) as Array<keyof typeof DONATION_WALLETS>).map((key) => {
+            const item = DONATION_WALLETS[key];
+
+            return (
+              <button
+                key={key}
+                onClick={() => {
+                  setSelected(key);
+                  setCopied(false);
+                }}
+                className={clsx(
+                  'rounded-xl border p-3 text-center transition',
+                  selected === key
+                    ? 'border-aqua-primary bg-aqua-primary/10'
+                    : 'border-aqua-border bg-aqua-elevated/40 hover:border-aqua-primary/40'
+                )}
+              >
+                <div className={clsx('text-sm font-bold', item.color)}>
+                  {item.symbol}
+                </div>
+                <div className="mt-1 text-[10px] text-aqua-muted">
+                  {item.name}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="px-5 pb-5">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-medium text-aqua-muted">Wallet Address</span>
+            <span className="text-[10px] text-aqua-primary">{wallet.network}</span>
+          </div>
+
+          <div className="rounded-xl border border-aqua-border bg-aqua-bg p-3">
+            <div className="break-all font-mono text-xs leading-6 text-aqua-text">
+              {wallet.address}
+            </div>
+          </div>
+
+          <button
+            onClick={copyAddress}
+            disabled={wallet.address.startsWith('YOUR_')}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-aqua-primary px-4 py-3 text-sm font-semibold text-aqua-bg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {copied ? (
+              <>
+                <Check className="h-4 w-4" />
+                Address Copied
+              </>
+            ) : (
+              <>
+                <Copy className="h-4 w-4" />
+                Copy Wallet Address
+              </>
+            )}
+          </button>
+
+          <p className="mt-3 text-center text-[10px] leading-5 text-aqua-muted">
+            Make sure to use the correct network when sending your donation.
+            Sending funds through an unsupported network may result in permanent loss.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const NAV = [
-  { section: 'Overview', items: [
-    { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/xray', label: 'Xray Engine', icon: Cpu },
-  ]},
-  { section: 'Proxy', items: [
-    { to: '/inbounds', label: 'Inbounds', icon: Server },
-    { to: '/clients', label: 'Clients', icon: Users },
-    { to: '/subscriptions', label: 'Subscriptions', icon: Link2 },
-  ]},
-  { section: 'Commerce', items: [
-    { to: '/packages', label: 'Packages', icon: Boxes },
-    { to: '/orders', label: 'Orders', icon: CreditCard },
-  ]},
-  { section: 'Infrastructure', items: [
-    { to: '/nodes', label: 'Nodes', icon: Globe },
-    { to: '/certificates', label: 'SSL / Domains', icon: Shield },
-    { to: '/backups', label: 'Backups', icon: HardDriveDownload },
-    { to: '/logs', label: 'Logs', icon: ScrollText },
-  ]},
-  { section: 'System', items: [
-    { to: '/telegram', label: 'Telegram Bot', icon: Bot },
-    { to: '/admins', label: 'Administrators', icon: KeyRound },
-    { to: '/settings', label: 'Settings', icon: Settings },
-  ]},
+  {
+    section: 'Overview',
+    items: [
+      { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+      { to: '/xray', label: 'Xray Engine', icon: Cpu },
+    ]
+  },
+  {
+    section: 'Proxy',
+    items: [
+      { to: '/inbounds', label: 'Inbounds', icon: Server },
+      { to: '/clients', label: 'Clients', icon: Users },
+      { to: '/subscriptions', label: 'Subscriptions', icon: Link2 },
+    ]
+  },
+  {
+    section: 'Commerce',
+    items: [
+      { to: '/packages', label: 'Packages', icon: Boxes },
+      { to: '/orders', label: 'Orders', icon: CreditCard },
+    ]
+  },
+  {
+    section: 'Infrastructure',
+    items: [
+      { to: '/nodes', label: 'Nodes', icon: Globe },
+      { to: '/certificates', label: 'SSL / Domains', icon: Shield },
+      { to: '/backups', label: 'Backups', icon: HardDriveDownload },
+      { to: '/logs', label: 'Logs', icon: ScrollText },
+    ]
+  },
+  {
+    section: 'System',
+    items: [
+      { to: '/telegram', label: 'Telegram Bot', icon: Bot },
+      { to: '/admins', label: 'Administrators', icon: KeyRound },
+      { to: '/settings', label: 'Settings', icon: Settings },
+    ]
+  },
 ];
 
 const Shell: React.FC = () => {
   const { user, loading, logout } = useAuth();
   const loc = useLocation();
   const nav = useNavigate();
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [donateOpen, setDonateOpen] = useState(false);
   const [notifs, setNotifs] = useState<any[]>([]);
 
   useEffect(() => {
@@ -88,62 +249,93 @@ const Shell: React.FC = () => {
         e.preventDefault();
         setPaletteOpen((v) => !v);
       }
+
+      if (e.key === 'Escape') {
+        setDonateOpen(false);
+        setNotifOpen(false);
+      }
     };
+
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   useEffect(() => {
     if (!user) return;
-    dashboardApi.notifications().then((r) => setNotifs(r.data || [])).catch(() => {});
-    const t = setInterval(() => dashboardApi.notifications().then((r) => setNotifs(r.data || [])).catch(() => {}), 30000);
+
+    dashboardApi.notifications()
+      .then((r) => setNotifs(r.data || []))
+      .catch(() => {});
+
+    const t = setInterval(() => {
+      dashboardApi.notifications()
+        .then((r) => setNotifs(r.data || []))
+        .catch(() => {});
+    }, 30000);
+
     return () => clearInterval(t);
   }, [user]);
 
   if (loading) {
     return (
       <div className="flex h-screen items-center justify-center">
-        <div className="animate-pulse text-aqua-primary"><Droplet className="w-10 h-10" /></div>
+        <div className="animate-pulse text-aqua-primary">
+          <Droplet className="h-10 w-10" />
+        </div>
       </div>
     );
   }
+
   if (!user) return <LoginPage />;
 
   const unread = notifs.filter((n) => !n.read).length;
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Sidebar */}
       <aside className={clsx(
-        'fixed inset-y-0 left-0 z-40 w-64 transform border-r border-aqua-border/60 bg-aqua-surface/60 backdrop-blur-xl transition-transform lg:static lg:translate-x-0',
-        sidebarOpen ? 'translate-x-0' : '-translate-x-full')}>
-        <div className="flex h-16 items-center gap-2.5 border-b border-aqua-border/60 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-aqua-gradient shadow-aqua relative overflow-hidden">
-            <Droplet className="w-5 h-5 text-aqua-bg relative z-10" />
-            <div className="absolute inset-0 bg-white/20 opacity-0 hover:opacity-100 transition-opacity" />
+        'fixed inset-y-0 left-0 z-40 flex w-64 transform flex-col border-r border-aqua-border/60 bg-aqua-surface/60 backdrop-blur-xl transition-transform lg:static lg:translate-x-0',
+        sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+      )}>
+        <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-aqua-border/60 px-5">
+          <div className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-aqua-gradient shadow-aqua">
+            <Droplet className="relative z-10 h-5 w-5 text-aqua-bg" />
+            <div className="absolute inset-0 bg-white/20 opacity-0 transition-opacity hover:opacity-100" />
           </div>
+
           <div>
             <div className="text-sm font-bold gradient-text">AquaPanel</div>
             <div className="text-[10px] uppercase tracking-wider text-aqua-muted">Xray Control</div>
           </div>
+
           <button className="ml-auto text-aqua-muted lg:hidden" onClick={() => setSidebarOpen(false)}>
-            <X className="w-5 h-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
+
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
           {NAV.map((group) => (
             <div key={group.section}>
-              <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-aqua-muted/70">{group.section}</div>
+              <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-aqua-muted/70">
+                {group.section}
+              </div>
+
               <div className="space-y-0.5">
                 {group.items.map((it) => {
                   const active = loc.pathname === it.to;
                   const Icon = it.icon;
+
                   return (
-                    <button key={it.to} onClick={() => { nav(it.to); setSidebarOpen(false); }}
-                      className={clsx('nav-item w-full', active && 'nav-item-active')}>
-                      <Icon className="w-4 h-4" />
+                    <button
+                      key={it.to}
+                      onClick={() => {
+                        nav(it.to);
+                        setSidebarOpen(false);
+                      }}
+                      className={clsx('nav-item w-full', active && 'nav-item-active')}
+                    >
+                      <Icon className="h-4 w-4" />
                       <span>{it.label}</span>
-                      {active && <ChevronRight className="ml-auto w-3.5 h-3.5" />}
+                      {active && <ChevronRight className="ml-auto h-3.5 w-3.5" />}
                     </button>
                   );
                 })}
@@ -151,49 +343,91 @@ const Shell: React.FC = () => {
             </div>
           ))}
         </nav>
-        <div className="border-t border-aqua-border/60 p-3">
+
+        <div className="shrink-0 space-y-2 border-t border-aqua-border/60 p-3">
+          <button
+            onClick={() => setDonateOpen(true)}
+            className="group flex w-full items-center gap-3 rounded-xl border border-pink-400/20 bg-gradient-to-r from-pink-500/10 to-aqua-primary/10 p-3 text-left transition hover:border-pink-400/50 hover:from-pink-500/20 hover:to-aqua-primary/20"
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-pink-500/15 text-pink-400 transition group-hover:scale-110">
+              <Heart className="h-4 w-4" />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold text-aqua-text">Donate</div>
+              <div className="text-[10px] text-aqua-muted">Support development</div>
+            </div>
+
+            <ChevronRight className="h-4 w-4 text-aqua-muted transition group-hover:translate-x-1 group-hover:text-pink-400" />
+          </button>
+
           <div className="flex items-center gap-3 rounded-xl bg-aqua-elevated/60 p-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-aqua-primary/15 text-aqua-primary text-sm font-semibold">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-aqua-primary/15 text-sm font-semibold text-aqua-primary">
               {user.username?.[0]?.toUpperCase() || 'A'}
             </div>
+
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium text-aqua-text">{user.username}</div>
-              <div className="text-[11px] text-aqua-muted capitalize">{user.role}</div>
+              <div className="text-[11px] capitalize text-aqua-muted">{user.role}</div>
             </div>
+
             <button onClick={logout} className="text-aqua-muted hover:text-red-300" title="Sign out">
-              <LogOut className="w-4 h-4" />
+              <LogOut className="h-4 w-4" />
             </button>
           </div>
         </div>
       </aside>
 
-      {sidebarOpen && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setSidebarOpen(false)} />}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
 
-      {/* Main */}
       <div className="flex flex-1 flex-col overflow-hidden">
         <header className="flex h-16 items-center gap-3 border-b border-aqua-border/60 bg-aqua-surface/40 px-4 backdrop-blur-xl lg:px-6">
           <button className="text-aqua-muted lg:hidden" onClick={() => setSidebarOpen(true)}>
-            <Menu className="w-5 h-5" />
+            <Menu className="h-5 w-5" />
           </button>
-          <button onClick={() => setPaletteOpen(true)}
-            className="group flex items-center gap-2 rounded-xl border border-aqua-border bg-aqua-bg/60 px-3 py-2 text-sm text-aqua-muted hover:border-aqua-primary/40 hover:text-aqua-text transition w-full max-w-md">
-            <Search className="w-4 h-4" />
+
+          <button
+            onClick={() => setPaletteOpen(true)}
+            className="group flex w-full max-w-md items-center gap-2 rounded-xl border border-aqua-border bg-aqua-bg/60 px-3 py-2 text-sm text-aqua-muted transition hover:border-aqua-primary/40 hover:text-aqua-text"
+          >
+            <Search className="h-4 w-4" />
             <span>Search or jump to…</span>
+
             <span className="ml-auto flex items-center gap-1 rounded-md border border-aqua-border px-1.5 py-0.5 text-[10px]">
-              <Command className="w-3 h-3" />K
+              <Command className="h-3 w-3" />K
             </span>
           </button>
+
           <div className="ml-auto flex items-center gap-1.5">
             <div className="relative">
-              <button onClick={() => setNotifOpen((v) => !v)} className="relative rounded-xl p-2.5 text-aqua-muted hover:bg-aqua-elevated hover:text-aqua-text">
-                <Bell className="w-4.5 h-4.5" />
-                {unread > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-aqua-primary shadow-aqua" />}
+              <button
+                onClick={() => setNotifOpen((v) => !v)}
+                className="relative rounded-xl p-2.5 text-aqua-muted hover:bg-aqua-elevated hover:text-aqua-text"
+              >
+                <Bell className="h-4.5 w-4.5" />
+                {unread > 0 && (
+                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-aqua-primary shadow-aqua" />
+                )}
               </button>
+
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 card-elevated z-50 p-2">
-                  <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-aqua-muted">Notifications</div>
+                <div className="card-elevated absolute right-0 z-50 mt-2 w-80 p-2">
+                  <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-aqua-muted">
+                    Notifications
+                  </div>
+
                   <div className="max-h-80 overflow-y-auto">
-                    {notifs.length === 0 && <div className="px-3 py-6 text-center text-sm text-aqua-muted">No notifications</div>}
+                    {notifs.length === 0 && (
+                      <div className="px-3 py-6 text-center text-sm text-aqua-muted">
+                        No notifications
+                      </div>
+                    )}
+
                     {notifs.map((n) => (
                       <div key={n.id} className="rounded-lg px-3 py-2 hover:bg-aqua-elevated">
                         <div className="text-sm font-medium text-aqua-text">{n.title}</div>
@@ -204,6 +438,7 @@ const Shell: React.FC = () => {
                 </div>
               )}
             </div>
+
             <LiveStatusBadge />
           </div>
         </header>
@@ -230,6 +465,8 @@ const Shell: React.FC = () => {
       </div>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+
+      {donateOpen && <DonationModal onClose={() => setDonateOpen(false)} />}
     </div>
   );
 };
