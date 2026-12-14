@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# aquapanel-install - One-line installer for AquaPanel
+# Usage: curl -fsSL https://raw.githubusercontent.com/S1rChips/AquaPanel/main/scripts/install/aquapanel-install.sh | sudo bash
+
+# This script downloads and runs the full automated installer
+# It handles everything: dependencies, Go, Bun, build, config, systemd, firewall
+
+set -euo pipefail
+
+INSTALLER_URL="https://raw.githubusercontent.com/S1rChips/AquaPanel/main/scripts/install/auto-install.sh"
+
+echo "AquaPanel Automated Installer"
+echo "=============================="
+echo ""
+echo "This will download and run the full automated installation script."
+echo "It will install all dependencies, build from source, and configure the service."
+echo ""
+echo "Repository: https://github.com/S1rChips/AquaPanel"
+echo ""
+
+# Download and execute
+curl -fsSL "$INSTALLER_URL" | sudo -E bash
+
+echo ""
+echo "Installation complete!"
+echo "Access the panel at: http://$(hostname -I | awk '{print $1}'):5432"
+echo "Default login: admin / admin (CHANGE IMMEDIATELY)"
