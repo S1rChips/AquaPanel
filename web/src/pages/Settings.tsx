@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Settings as SettingsIcon, Save, Palette, Server, Bell, Database, Shield, Globe, Save as SaveIcon } from 'lucide-react';
-import { settingsApi } from '../api/client';
+import { Settings as SettingsIcon, Save, Palette, Server, Bell, Database, Shield, Globe, Save as SaveIcon, RefreshCw, CheckCircle2, XCircle, BookOpen, Terminal } from 'lucide-react';
+import { settingsApi, systemApi } from '../api/client';
 import { Field, Spinner, Toggle } from '../components/ui';
 import { useToast } from '../components/Toast';
 
@@ -111,6 +111,73 @@ export default function SettingsPage() {
           <div className="mt-5 flex justify-end"><button className="btn-primary" onClick={save}><SaveIcon className="w-4 h-4" /> Save</button></div>
         </div>
       </div>
+
+      {/* Updates & API docs */}
+      <UpdatesCard />
+    </div>
+  );
+}
+
+function UpdatesCard() {
+  const toast = useToast();
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<any>(null);
+
+  const check = async () => {
+    setChecking(true);
+    try {
+      const r = await systemApi.updateCheck();
+      setResult(r?.data || null);
+      if (r?.data?.update_available) toast('info', `Update available: ${r.data.latest}`);
+      else if (!r?.data?.error) toast('success', 'You are on the latest version');
+    } catch (e: any) {
+      toast('error', e.message || 'Update check failed');
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  return (
+    <div className="card p-5 reveal">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="stat-icon bg-aqua-primary/10 text-aqua-primary"><RefreshCw className={`w-5 h-5 ${checking ? 'animate-spin' : ''}`} /></div>
+          <div>
+            <div className="text-sm font-semibold text-aqua-text">Updates & API</div>
+            <div className="text-xs text-aqua-muted">Check GitHub Releases for a newer panel version</div>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a className="btn-secondary" href={systemApi.docsUrl} target="_blank" rel="noreferrer"><BookOpen className="w-4 h-4" /> API Docs</a>
+          <button className="btn-primary" disabled={checking} onClick={check}><RefreshCw className="w-4 h-4" /> {checking ? 'Checking…' : 'Check for Updates'}</button>
+        </div>
+      </div>
+
+      {result && (
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-aqua-border bg-aqua-bg/40 p-3"><div className="stat-label">Current</div><div className="text-sm font-semibold text-aqua-text mt-1">{result.current || '—'}</div></div>
+          <div className="rounded-xl border border-aqua-border bg-aqua-bg/40 p-3"><div className="stat-label">Latest</div><div className="text-sm font-semibold text-aqua-text mt-1">{result.latest || (result.error ? 'unknown' : '—')}</div></div>
+          <div className="rounded-xl border border-aqua-border bg-aqua-bg/40 p-3">
+            <div className="stat-label">Status</div>
+            <div className="text-sm font-semibold mt-1 flex items-center gap-1.5">
+              {result.error ? <span className="text-amber-300">check failed</span>
+                : result.update_available
+                  ? <><XCircle className="w-4 h-4 text-amber-400" /><span className="text-amber-300">update available</span></>
+                  : <><CheckCircle2 className="w-4 h-4 text-emerald-400" /><span className="text-emerald-300">up to date</span></>}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {result?.update_available && (
+        <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200 flex items-start gap-2">
+          <Terminal className="w-4 h-4 mt-0.5 shrink-0" />
+          <span>Run <code className="text-amber-100">sudo aquapanel update</code> on the server (or use the release page: <a className="underline" href={result.url} target="_blank" rel="noreferrer">{result.url}</a>) — the service restarts automatically.</span>
+        </div>
+      )}
+      {result?.error && (
+        <div className="mt-3 text-xs text-aqua-muted">Could not reach GitHub ({result.error}). The panel works fine — try again later.</div>
+      )}
     </div>
   );
 }

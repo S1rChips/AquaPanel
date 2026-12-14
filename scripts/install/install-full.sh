@@ -22,6 +22,10 @@
 #   AQUAPANEL_INSTALL_ROOT=/path install under a prefix instead of / (test mode,
 #                                skips systemd; useful for CI/container checks)
 #   AQUAPANEL_SKIP_XRAY=1        do not attempt Xray installation
+#   AQUAPANEL_SKIP_FIREWALL=1    do not touch ufw / firewalld
+#   AQUAPANEL_DOMAIN=panel.x.com issue Let's Encrypt cert + enable HTTPS
+#                                (needs port 80 reachable + DNS A record)
+#   AQUAPANEL_SSL_EMAIL=you@x.com  ACME account email for the certificate
 # =============================================================================
 
 set -euo pipefail
@@ -29,8 +33,11 @@ set -euo pipefail
 APP_NAME="aquapanel"
 DEFAULT_PORT=5432
 PANEL_PORT="${AQUAPANEL_PORT:-$DEFAULT_PORT}"
+PANEL_DOMAIN="${AQUAPANEL_DOMAIN:-}"
+SSL_EMAIL="${AQUAPANEL_SSL_EMAIL:-}"
 PREFIX="${AQUAPANEL_INSTALL_ROOT:-}"
 SKIP_XRAY="${AQUAPANEL_SKIP_XRAY:-0}"
+SKIP_FIREWALL="${AQUAPANEL_SKIP_FIREWALL:-0}"
 
 # ---------------------------------------------------------------------------
 # Logging helpers
@@ -257,7 +264,7 @@ fi
 # ---------------------------------------------------------------------------
 # Firewall (best effort)
 # ---------------------------------------------------------------------------
-if [ "$USE_SYSTEMD" = "1" ]; then
+if [ "$USE_SYSTEMD" = "1" ] && [ "$SKIP_FIREWALL" != "1" ]; then
     if command -v ufw >/dev/null 2>&1; then
         log "Opening firewall ports (ufw)…"
         ufw allow "${PANEL_PORT}/tcp" >/dev/null 2>&1 || true
@@ -269,6 +276,58 @@ if [ "$USE_SYSTEMD" = "1" ]; then
         firewall-cmd --permanent --add-service=http >/dev/null 2>&1 || true
         firewall-cmd --permanent --add-service=https >/dev/null 2>&1 || true
         firewall-cmd --reload >/dev/null 2>&1 || true
+    fi
+fi
+
+# ---------------------------------------------------------------------------
+# Automatic SSL (Let's Encrypt via certbot) when AQUAPANEL_DOMAIN is set
+# ---------------------------------------------------------------------------
+if [ -n "$PANEL_DOMAIN" ] && [ "$USE_SYSTEMD" = "1" ]; then
+    if ! echo "$PANEL_DOMAIN" | grep -Eq '^[A-Za-z0-9.-]+$'; then
+        warn "Invalid AQUAPANEL_DOMAIN value '$PANEL_DOMAIN' — skipping SSL setup."
+    else
+        log "SSL: requesting certificate for $PANEL_DOMAIN…"
+        if ! command -v certbot >/dev/null 2>&1; then
+            if command -v apt-get >/dev/null; then apt-get install -y certbot || true
+            elif command -v dnf >/dev/null; then dnf install -y certbot || true
+            elif command -v yum >/dev/null; then yum install -y certbot || true
+            elif command -v pacman >/dev/null; then pacman -Sy --noconfirm certbot || true
+            fi
+        fi
+        if command -v certbot >/dev/null 2>&1; then
+            cb_args=(certonly --standalone --agree-tos --non-interactive -d "$PANEL_DOMAIN")
+            [ -n "$SSL_EMAIL" ] && cb_args+=("-m" "$SSL_EMAIL") || cb_args+=(--register-unsafely-without-email)
+            if certbot "${cb_args[@]}"; then
+                LIVE="/etc/letsencrypt/live/$PANEL_DOMAIN"
+                if [ -f "$LIVE/fullchain.pem" ] && command -v python3 >/dev/null 2>&1; then
+                    log "SSL: enabling HTTPS in $CONF_PATH…"
+                    if python3 - "$CONF_PATH" "$PANEL_DOMAIN" <<'PYEOF'
+import json, sys
+path, domain = sys.argv[1], sys.argv[2]
+cfg = json.load(open(path))
+cfg["tls_enabled"] = True
+cfg["tls_cert"] = f"/etc/letsencrypt/live/{domain}/fullchain.pem"
+cfg["tls_key"] = f"/etc/letsencrypt/live/{domain}/privkey.pem"
+cfg["panel_domain"] = "https://" + domain
+json.dump(cfg, open(path, "w"), indent=2)
+print("config updated")
+PYEOF
+                    then
+                        systemctl restart "$APP_NAME" || true
+                        success "SSL enabled: https://$PANEL_DOMAIN"
+                    else
+                        warn "SSL: could not edit config — run: sudo aquapanel ssl -domain $PANEL_DOMAIN"
+                    fi
+                else
+                    warn "SSL: cert issued but config not updated — run: sudo aquapanel ssl -domain $PANEL_DOMAIN"
+                fi
+            else
+                warn "SSL: certbot failed (port 80 blocked or DNS not propagated?)."
+                warn "     Continue on HTTP — enable TLS later with: sudo aquapanel ssl -domain $PANEL_DOMAIN"
+            fi
+        else
+            warn "SSL: certbot unavailable — enable TLS later with: sudo aquapanel ssl -domain $PANEL_DOMAIN"
+        fi
     fi
 fi
 

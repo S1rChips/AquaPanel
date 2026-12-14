@@ -236,3 +236,10 @@ export const accountApi = {
   createApiKey: (name: string) => api.post<any>('/api-keys', { name }),
   deleteApiKey: (id: number) => api.del(`/api-keys/${id}`),
 };
+
+// ====== System (update check / API docs) ======
+export const systemApi = {
+  updateCheck: () => api.get<any>('/update/check'),
+  docs: () => api.get<any>('/docs'),
+  docsUrl: '/api/docs',
+};

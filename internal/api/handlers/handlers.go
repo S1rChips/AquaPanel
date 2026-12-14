@@ -6,6 +6,7 @@ import (
         "encoding/hex"
         "encoding/json"
         "fmt"
+        "io"
         "net/http"
         "strconv"
         "strings"
@@ -17,6 +18,7 @@ import (
         "github.com/aquapanel/aquapanel/internal/metrics"
         "github.com/aquapanel/aquapanel/internal/models"
         "github.com/aquapanel/aquapanel/internal/subscription"
+        "github.com/aquapanel/aquapanel/internal/util"
         "github.com/aquapanel/aquapanel/internal/xray"
         "github.com/gin-gonic/gin"
         "github.com/google/uuid"
@@ -234,6 +236,56 @@ func (h *Handlers) DeleteAPIKey(c *gin.Context) {
 
 func (h *Handlers) Health(c *gin.Context) {
         ok(c, gin.H{"status": "ok", "version": h.Version, "time": time.Now().UTC()})
+}
+
+// ====== Update check (GitHub Releases) ======
+
+// UpdateCheck queries the GitHub Releases API for the latest panel version
+// and reports whether an update is available. Never fails the request on
+// network errors — reports them in the payload instead.
+func (h *Handlers) UpdateCheck(c *gin.Context) {
+        const repo = "S1rChips/AquaPanel"
+        result := gin.H{
+                "current":          h.Version,
+                "latest":           "",
+                "update_available": false,
+                "checked":          true,
+                "url":              "https://github.com/" + repo + "/releases",
+        }
+        client := &http.Client{Timeout: 15 * time.Second}
+        req, err := http.NewRequest(http.MethodGet, "https://api.github.com/repos/"+repo+"/releases/latest", nil)
+        if err == nil {
+                req.Header.Set("Accept", "application/vnd.github+json")
+                var resp *http.Response
+                resp, err = client.Do(req)
+                if err == nil {
+                        defer resp.Body.Close()
+                        body, rerr := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+                        if rerr == nil && resp.StatusCode == http.StatusOK {
+                                var rel struct {
+                                        TagName string `json:"tag_name"`
+                                        HTMLURL string `json:"html_url"`
+                                }
+                                if json.Unmarshal(body, &rel) == nil && rel.TagName != "" {
+                                        latest := strings.TrimPrefix(rel.TagName, "v")
+                                        result["latest"] = latest
+                                        // only report an update when the remote
+                                        // version is strictly newer (semver)
+                                        result["update_available"] = latest != "" && util.VersionGreater(latest, h.Version)
+                                        result["url"] = rel.HTMLURL
+                                } else {
+                                        result["error"] = "unexpected GitHub response"
+                                }
+                        } else {
+                                result["error"] = fmt.Sprintf("GitHub API status %d", resp.StatusCode)
+                        }
+                } else {
+                        result["error"] = "cannot reach github.com: " + err.Error()
+                }
+        } else {
+                result["error"] = err.Error()
+        }
+        ok(c, result)
 }
 
 // ====== Dashboard ======

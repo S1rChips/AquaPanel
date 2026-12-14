@@ -12,12 +12,14 @@ import (
         "os/exec"
         "path/filepath"
         "runtime"
+        "strconv"
         "strings"
         "time"
 
         "github.com/aquapanel/aquapanel/internal/config"
         "github.com/aquapanel/aquapanel/internal/database"
         "github.com/aquapanel/aquapanel/internal/models"
+        "github.com/aquapanel/aquapanel/internal/util"
         "golang.org/x/crypto/bcrypt"
         "golang.org/x/term"
         "gorm.io/gorm"
@@ -80,7 +82,7 @@ func cmdUpdate(args []string) {
     latest := strings.TrimPrefix(rel.TagName, "v")
     fmt.Printf("  Latest release:  %s\n", latest)
 
-    if latest == "" || latest == version {
+    if latest == "" || latest == version || !util.VersionGreater(latest, version) {
         fmt.Println("✓ You are already running the latest version.")
         return
     }
@@ -187,6 +189,119 @@ func cmdUpdate(args []string) {
 
 func runCmdOK(name string, args ...string) bool {
     return exec.Command(name, args...).Run() == nil
+}
+
+// ---- ssl ----
+// cmdSSL obtains (or renews) a Let's Encrypt certificate via certbot and
+// switches the panel config to HTTPS. Works for domains; for bare IPs certbot
+// cannot issue certs, so the command explains the self-signed alternative.
+func cmdSSL(args []string) {
+    fs := flag.NewFlagSet("ssl", flag.ExitOnError)
+    cfgPath := fs.String("config", defConfigPath, "config file path")
+    domain := fs.String("domain", "", "domain to issue the certificate for (required)")
+    email := fs.String("email", "", "Let's Encrypt account email (optional)")
+    staging := fs.Bool("staging", false, "use Let's Encrypt staging CA (testing)")
+    httpPort := fs.Int("http-port", 80, "port for the ACME standalone challenge")
+    fs.Parse(args)
+
+    fmt.Printf("╔══════════════════════════════════════════╗\n")
+    fmt.Printf("║   AquaPanel SSL setup                        ║\n")
+    fmt.Printf("╚══════════════════════════════════════════╝\n")
+
+    if os.Geteuid() != 0 {
+        fmt.Println("✖ Please run as root (use sudo).")
+        os.Exit(1)
+    }
+    if *domain == "" {
+        fmt.Println("✖ -domain is required. Example:")
+        fmt.Println("   sudo aquapanel ssl -domain panel.example.com -email you@example.com")
+        fmt.Println()
+        fmt.Println("Note: Let's Encrypt does not issue certificates for bare IP addresses.")
+        fmt.Println("Point an A record at this server, then run the command with the domain.")
+        os.Exit(1)
+    }
+    if strings.Contains(*domain, "/") || strings.ContainsAny(*domain, ";|&$`") {
+        fmt.Println("✖ Invalid domain value.")
+        os.Exit(1)
+    }
+
+    if _, err := exec.LookPath("certbot"); err != nil {
+        fmt.Println("▶ certbot not found, installing…")
+        if commandExists("apt-get") {
+            runCmd("apt-get", "update", "-y")
+            runCmd("apt-get", "install", "-y", "certbot")
+        } else if commandExists("dnf") {
+            runCmd("dnf", "install", "-y", "certbot")
+        } else if commandExists("yum") {
+            runCmd("yum", "install", "-y", "certbot")
+        } else {
+            fmt.Println("✖ Please install certbot manually, then retry.")
+            os.Exit(1)
+        }
+    }
+
+    fmt.Printf("▶ Issuing certificate for %s (standalone challenge on port %d)…\n", *domain, *httpPort)
+    fmt.Println("  Make sure port 80 is reachable and the panel domain A record points here.")
+    certbotArgs := []string{
+        "certonly", "--standalone", "--agree-tos", "--non-interactive",
+        "-d", *domain, "--http-01-port", strconv.Itoa(*httpPort),
+    }
+    if *email != "" {
+        certbotArgs = append(certbotArgs, "-m", *email)
+    } else {
+        certbotArgs = append(certbotArgs, "--register-unsafely-without-email")
+    }
+    if *staging {
+        certbotArgs = append(certbotArgs, "--staging")
+    }
+    if err := exec.Command("certbot", certbotArgs...).Run(); err != nil {
+        fmt.Println("✖ certbot failed — check that port 80 is open and DNS points to this server.")
+        os.Exit(1)
+    }
+
+    liveDir := fmt.Sprintf("/etc/letsencrypt/live/%s", *domain)
+    certFile := liveDir + "/fullchain.pem"
+    keyFile := liveDir + "/privkey.pem"
+    if _, err := os.Stat(certFile); err != nil {
+        fmt.Println("✖ Certificate files not found at", liveDir)
+        os.Exit(1)
+    }
+
+    fmt.Println("▶ Updating panel config…")
+    cfg, err := config.Load(*cfgPath, defDataDir)
+    if err != nil {
+        fmt.Println("✖ Config load:", err)
+        os.Exit(1)
+    }
+    cfg.TLSEnabled = true
+    cfg.TLSCert = certFile
+    cfg.TLSKey = keyFile
+    cfg.PanelDomain = "https://" + *domain
+    if err := cfg.Save(*cfgPath); err != nil {
+        fmt.Println("✖ Config save:", err)
+        os.Exit(1)
+    }
+    os.Chmod(*cfgPath, 0o600)
+
+    fmt.Println("▶ Restarting service…")
+    runCmd("systemctl", "daemon-reload")
+    runCmd("systemctl", "restart", defService)
+
+    fmt.Println()
+    fmt.Println("╔══════════════════════════════════════════════╗")
+    fmt.Println("║  SSL configured successfully                 ║")
+    fmt.Println("╠══════════════════════════════════════════════╣")
+    fmt.Printf("║  Panel:  https://%s\n", *domain)
+    fmt.Printf("║  Cert:   %s\n", certFile)
+    fmt.Println("║  Renewal: certbot renews automatically (systemd timer).")
+    fmt.Println("║           After each renewal run:            ")
+    fmt.Println("║             certbot renew --deploy-hook \"systemctl restart aquapanel\"")
+    fmt.Println("╚══════════════════════════════════════════════╝")
+}
+
+func commandExists(name string) bool {
+    _, err := exec.LookPath(name)
+    return err == nil
 }
 
 // openDB opens the database using config at the given path (or default).
