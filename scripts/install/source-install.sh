@@ -133,16 +133,24 @@ PYGO
     if [ ! -x "$GO_HOME/bin/go" ]; then
         WORK="$(mktemp -d /tmp/aquapanel-build.XXXXXX)"
         DOWNLOADED=0
-        for url in "https://dl.google.com/go/$GO_FILENAME" "https://go.dev/dl/$GO_FILENAME"; do
-            say "Trying official Go archive: $url"
-            if curl --fail --location --retry 2 --connect-timeout 20 "$url" -o "$WORK/go.tar.gz"; then
+        DOWNLOAD_URLS=(
+            "https://dl.google.com/go/$GO_FILENAME"
+            "https://go.dev/dl/$GO_FILENAME"
+            "https://golang.google.cn/dl/$GO_FILENAME"
+            "https://mirrors.nju.edu.cn/golang/$GO_FILENAME"
+            "https://mirrors.hust.edu.cn/golang/$GO_FILENAME"
+            "https://mirrors.aliyun.com/golang/$GO_FILENAME"
+        )
+        for url in "${DOWNLOAD_URLS[@]}"; do
+            say "Trying Go archive mirror: $url"
+            if curl --fail --location --retry 1 --connect-timeout 20 --max-time 900 "$url" -o "$WORK/go.tar.gz"; then
                 DOWNLOADED=1
                 break
             fi
             rm -f "$WORK/go.tar.gz"
-            say "This Go download endpoint failed; trying the alternate official endpoint."
+            say "Download endpoint failed; trying the next mirror."
         done
-        [ "$DOWNLOADED" -eq 1 ] || die "Both official Go download endpoints failed for $GO_FILENAME."
+        [ "$DOWNLOADED" -eq 1 ] || die "All official and mirror Go download endpoints failed for $GO_FILENAME. Check outbound HTTPS, DNS, and provider filtering."
         printf '%s  %s\n' "$GO_SHA256" "$WORK/go.tar.gz" | sha256sum -c - || die "Go archive SHA-256 verification failed."
         mkdir -p "$GO_HOME"
         tar -xzf "$WORK/go.tar.gz" -C "$GO_HOME" --strip-components=1
