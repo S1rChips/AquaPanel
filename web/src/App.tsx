@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useI18n } from './i18n';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Server, Users, Link2, Settings, Shield, CreditCard,
@@ -195,44 +197,44 @@ const DonationModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
 const NAV = (t: (key: string) => string) => [
   {
-    section: t('nav.overview'),
+    section: t('navigation.overview'),
     items: [
-      { to: '/', label: t('nav.dashboard'), icon: LayoutDashboard },
-      { to: '/xray', label: t('nav.xrayEngine'), icon: Cpu },
+      { to: '/', label: t('navigation.dashboard'), icon: LayoutDashboard },
+      { to: '/xray', label: t('navigation.xrayEngine'), icon: Cpu },
     ]
   },
   {
-    section: t('nav.proxy'),
+    section: t('navigation.proxy'),
     items: [
-      { to: '/inbounds', label: t('nav.inbounds'), icon: Server },
-      { to: '/outbounds', label: t('nav.outbounds'), icon: GlobeIcon },
-      { to: '/routing', label: t('nav.routingRules'), icon: Link2 },
-      { to: '/clients', label: t('nav.clients'), icon: Users },
-      { to: '/subscriptions', label: t('nav.subscriptions'), icon: Link2 },
+      { to: '/inbounds', label: t('navigation.inbounds'), icon: Server },
+      { to: '/outbounds', label: t('navigation.outbounds'), icon: GlobeIcon },
+      { to: '/routing', label: t('navigation.routingRules'), icon: Link2 },
+      { to: '/clients', label: t('navigation.clients'), icon: Users },
+      { to: '/subscriptions', label: t('navigation.subscriptions'), icon: Link2 },
     ]
   },
   {
-    section: t('nav.commerce'),
+    section: t('navigation.commerce'),
     items: [
-      { to: '/packages', label: t('nav.packages'), icon: Boxes },
-      { to: '/orders', label: t('nav.orders'), icon: CreditCard },
+      { to: '/packages', label: t('navigation.packages'), icon: Boxes },
+      { to: '/orders', label: t('navigation.orders'), icon: CreditCard },
     ]
   },
   {
-    section: t('nav.infrastructure'),
+    section: t('navigation.infrastructure'),
     items: [
-      { to: '/nodes', label: t('nav.nodes'), icon: GlobeIcon },
-      { to: '/certificates', label: t('nav.certificates'), icon: Shield },
-      { to: '/backups', label: t('nav.backups'), icon: HardDriveDownload },
-      { to: '/logs', label: t('nav.logs'), icon: ScrollText },
+      { to: '/nodes', label: t('navigation.nodes'), icon: GlobeIcon },
+      { to: '/certificates', label: t('navigation.certificates'), icon: Shield },
+      { to: '/backups', label: t('navigation.backups'), icon: HardDriveDownload },
+      { to: '/logs', label: t('navigation.logs'), icon: ScrollText },
     ]
   },
   {
-    section: t('nav.system'),
+    section: t('navigation.system'),
     items: [
-      { to: '/telegram', label: t('nav.telegramBot'), icon: Bot },
-      { to: '/admins', label: t('nav.administrators'), icon: KeyRound },
-      { to: '/settings', label: t('nav.settings'), icon: Settings },
+      { to: '/telegram', label: t('navigation.telegramBot'), icon: Bot },
+      { to: '/admins', label: t('navigation.administrators'), icon: KeyRound },
+      { to: '/settings', label: t('navigation.settings'), icon: Settings },
     ]
   },
 ];
@@ -299,7 +301,7 @@ const Shell: React.FC = () => {
   return (
     <div className="flex h-screen overflow-hidden">
       <aside className={clsx(
-        'fixed inset-y-0 left-0 z-40 flex w-64 transform flex-col border-r border-aqua-border/60 bg-aqua-surface/60 backdrop-blur-xl transition-transform lg:static lg:translate-x-0',
+        'fixed inset-y-0 left-0 z-40 flex w-[276px] transform flex-col border-r border-aqua-border/70 bg-[#09131c]/95 shadow-[18px_0_60px_-24px_rgba(0,229,212,0.22)] backdrop-blur-2xl transition-[transform,box-shadow] duration-300 lg:static lg:translate-x-0',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full'
       )}>
         <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-aqua-border/60 px-5">
@@ -318,16 +320,16 @@ const Shell: React.FC = () => {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        <nav className="sidebar-nav flex-1 space-y-6 overflow-y-auto px-3 py-5">
           {NAV(t).map((group) => (
             <div key={group.section}>
-              <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-aqua-muted/70">
+              <div className="nav-group-label px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-aqua-muted/65">
                 {group.section}
               </div>
 
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 {group.items.map((it) => {
-                  const active = loc.pathname === it.to;
+                  const active = it.to === '/' ? loc.pathname === '/' : loc.pathname === it.to || loc.pathname.startsWith(`${it.to}/`);
                   const Icon = it.icon;
 
                   return (
@@ -337,7 +339,7 @@ const Shell: React.FC = () => {
                         nav(it.to);
                         setSidebarOpen(false);
                       }}
-                      className={clsx('nav-item w-full', active && 'nav-item-active')}
+                      className={clsx('nav-item group/nav w-full', active && 'nav-item-active')}
                     >
                       <Icon className="h-4 w-4" />
                       <span>{it.label}</span>
