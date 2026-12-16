@@ -4,10 +4,11 @@ set -Eeuo pipefail
 REPO_URL="https://github.com/S1rChips/AquaPanel.git"
 REF="${AQUAPANEL_REF:-codex/safe-linux-installer}"
 PORT="${AQUAPANEL_PORT:-5432}"
-WORK="$(mktemp -d /tmp/aquapanel-build.XXXXXX)"
 TOOLCHAIN_DIR="/opt/aquapanel/toolchains"
+BUN_INSTALL="${BUN_INSTALL:-$TOOLCHAIN_DIR/bun}"
 UPGRADE="${AQUAPANEL_UPGRADE:-0}"
-trap 'rm -rf "$WORK"' EXIT
+WORK=""
+trap '[ -n "$WORK" ] && rm -rf "$WORK"' EXIT
 
 say() { printf '[AquaPanel] %s\n' "$*"; }
 die() { printf '[AquaPanel] ERROR: %s\n' "$*" >&2; exit 1; }
@@ -38,19 +39,78 @@ if [ -x /usr/local/bin/aquapanel ] && [ "$UPGRADE" != "1" ]; then
     die "AquaPanel is already installed. For an in-place binary upgrade, set AQUAPANEL_UPGRADE=1. Config and database will be preserved."
 fi
 
-export DEBIAN_FRONTEND=noninteractive
-apt-get update
-apt-get install -y --no-install-recommends ca-certificates curl git tar gzip build-essential python3
-
 mkdir -p "$TOOLCHAIN_DIR"
-if ! command -v go >/dev/null 2>&1 || ! python3 -c 'import re,subprocess,sys; v=subprocess.check_output(["go","env","GOVERSION"],text=True).strip(); m=re.match(r"go(\d+)\.(\d+)",v); sys.exit(0 if m and (int(m.group(1)),int(m.group(2))) >= (1,23) else 1)' 2>/dev/null; then
-    say "Installing an isolated current Go toolchain."
-    say "Resolving the latest published stable Go archive."
+
+go_is_usable() {
+    local output major minor
+    output="$("$1" version 2>/dev/null)" || return 1
+    if [[ "$output" =~ go([0-9]+)\.([0-9]+) ]]; then
+        major="${BASH_REMATCH[1]}"
+        minor="${BASH_REMATCH[2]}"
+        (( major > 1 || (major == 1 && minor >= 23) ))
+    else
+        return 1
+    fi
+}
+
+GO_BIN=""
+for candidate in "$(command -v go 2>/dev/null || true)" "$TOOLCHAIN_DIR"/go*/bin/go; do
+    [ -n "$candidate" ] && [ -x "$candidate" ] || continue
+    if go_is_usable "$candidate"; then
+        GO_BIN="$candidate"
+        break
+    fi
+done
+
+BUN_BIN="$(command -v bun 2>/dev/null || true)"
+if [ -z "$BUN_BIN" ]; then
+    for candidate in "$BUN_INSTALL/bin/bun" "$HOME/.bun/bin/bun" /usr/local/bin/bun; do
+        if [ -x "$candidate" ]; then
+            BUN_BIN="$candidate"
+            break
+        fi
+    done
+fi
+
+say "Checking system dependencies before running apt."
+MISSING_PACKAGES=()
+command -v curl >/dev/null 2>&1 || MISSING_PACKAGES+=(curl)
+command -v git >/dev/null 2>&1 || MISSING_PACKAGES+=(git)
+command -v tar >/dev/null 2>&1 || MISSING_PACKAGES+=(tar)
+command -v gzip >/dev/null 2>&1 || MISSING_PACKAGES+=(gzip)
+command -v python3 >/dev/null 2>&1 || MISSING_PACKAGES+=(python3)
+command -v unzip >/dev/null 2>&1 || MISSING_PACKAGES+=(unzip)
+command -v sha256sum >/dev/null 2>&1 || MISSING_PACKAGES+=(coreutils)
+[ -s /etc/ssl/certs/ca-certificates.crt ] || MISSING_PACKAGES+=(ca-certificates)
+if ! command -v gcc >/dev/null 2>&1 || ! command -v make >/dev/null 2>&1; then
+    MISSING_PACKAGES+=(build-essential)
+fi
+
+if [ "${#MISSING_PACKAGES[@]}" -gt 0 ]; then
+    UNIQUE_MISSING=()
+    for package in "${MISSING_PACKAGES[@]}"; do
+        found=0
+        for existing in "${UNIQUE_MISSING[@]}"; do
+            [ "$existing" = "$package" ] && found=1
+        done
+        [ "$found" -eq 1 ] || UNIQUE_MISSING+=("$package")
+    done
+    say "Missing packages: ${UNIQUE_MISSING[*]}. Updating apt only because dependencies are missing."
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y --no-install-recommends "${UNIQUE_MISSING[@]}"
+else
+    say "All required system packages are already installed; skipping apt update and apt install."
+fi
+
+if [ -z "$GO_BIN" ]; then
+    say "Go 1.23+ was not found. Resolving the latest stable official Go release."
     GO_METADATA="$(python3 - "$GOARCH" <<'PYGO'
 import json, sys, urllib.request
 arch = sys.argv[1]
 url = "https://go.dev/dl/?mode=json"
-with urllib.request.urlopen(url, timeout=30) as response:
+request = urllib.request.Request(url, headers={"User-Agent": "AquaPanel-Installer/1.0"})
+with urllib.request.urlopen(request, timeout=30) as response:
     releases = json.load(response)
 for release in releases:
     if not release.get("stable"):
@@ -61,32 +121,49 @@ for release in releases:
             raise SystemExit(0)
 raise SystemExit("No published stable Go archive found for linux/" + arch)
 PYGO
-)" || die "Could not resolve a published stable Go download."
-    read -r GO_VERSION GO_FILENAME GO_SHA256 <<< "$GO_METADATA"
-    [[ "$GO_VERSION" =~ ^go[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || die "Invalid Go release metadata."
-    [[ "$GO_FILENAME" == "$GO_VERSION.linux-$GOARCH.tar.gz" ]] || die "Unexpected Go archive filename."
+)" || die "Could not retrieve official Go release metadata. Check outbound HTTPS access to go.dev."
+    IFS=$'\t' read -r GO_VERSION GO_FILENAME GO_SHA256 <<< "$GO_METADATA"
+    [[ "$GO_VERSION" =~ ^go[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || die "Invalid Go release metadata: $GO_VERSION"
+    [[ "$GO_FILENAME" == "$GO_VERSION.linux-$GOARCH.tar.gz" ]] || die "Unexpected Go archive filename: $GO_FILENAME"
+    [[ "$GO_SHA256" =~ ^[a-fA-F0-9]{64}$ ]] || die "Official Go metadata did not contain a valid SHA-256 checksum."
+
     GO_HOME="$TOOLCHAIN_DIR/$GO_VERSION"
     if [ ! -x "$GO_HOME/bin/go" ]; then
-        curl -fL --retry 3 "https://go.dev/dl/$GO_FILENAME" -o "$WORK/go.tar.gz" || die "Go archive download failed."
-        if [ -n "$GO_SHA256" ]; then
-            echo "$GO_SHA256  $WORK/go.tar.gz" | sha256sum -c - || die "Go archive SHA-256 verification failed."
-        fi
+        WORK="$(mktemp -d /tmp/aquapanel-build.XXXXXX)"
+        DOWNLOADED=0
+        for url in "https://dl.google.com/go/$GO_FILENAME" "https://go.dev/dl/$GO_FILENAME"; do
+            say "Trying official Go archive: $url"
+            if curl --fail --location --retry 2 --connect-timeout 20 "$url" -o "$WORK/go.tar.gz"; then
+                DOWNLOADED=1
+                break
+            fi
+            rm -f "$WORK/go.tar.gz"
+            say "This Go download endpoint failed; trying the alternate official endpoint."
+        done
+        [ "$DOWNLOADED" -eq 1 ] || die "Both official Go download endpoints failed for $GO_FILENAME."
+        printf '%s  %s\n' "$GO_SHA256" "$WORK/go.tar.gz" | sha256sum -c - || die "Go archive SHA-256 verification failed."
         mkdir -p "$GO_HOME"
         tar -xzf "$WORK/go.tar.gz" -C "$GO_HOME" --strip-components=1
     fi
-    export PATH="$GO_HOME/bin:$PATH"
+    GO_BIN="$GO_HOME/bin/go"
+    [ -x "$GO_BIN" ] || die "Go installation failed."
+    say "Using $("$GO_BIN" version)."
 fi
+export PATH="$(dirname "$GO_BIN"):$PATH"
 
-BUN_INSTALL="$TOOLCHAIN_DIR/bun"
+if [ -z "$BUN_BIN" ]; then
+    say "Bun was not found. Installing Bun only because it is missing."
+    WORK="${WORK:-$(mktemp -d /tmp/aquapanel-build.XXXXXX)}"
+    curl --fail --location --retry 3 https://bun.sh/install -o "$WORK/bun-install.sh" || die "Could not download the official Bun installer."
+    BUN_INSTALL="$BUN_INSTALL" bash "$WORK/bun-install.sh"
+    BUN_BIN="$BUN_INSTALL/bin/bun"
+fi
+[ -x "$BUN_BIN" ] || die "Bun installation failed."
 export BUN_INSTALL
-if [ ! -x "$BUN_INSTALL/bin/bun" ]; then
-    say "Installing Bun into $BUN_INSTALL."
-    curl -fsSL https://bun.sh/install | bash
-fi
-export PATH="$BUN_INSTALL/bin:$PATH"
-command -v go >/dev/null 2>&1 || die "Go installation failed."
-command -v bun >/dev/null 2>&1 || die "Bun installation failed."
+export PATH="$(dirname "$BUN_BIN"):$PATH"
+say "Using Bun: $("$BUN_BIN" --version)"
 
+WORK="${WORK:-$(mktemp -d /tmp/aquapanel-build.XXXXXX)}"
 say "Fetching AquaPanel source ($REF)."
 git clone --depth 1 --branch "$REF" "$REPO_URL" "$WORK/source"
 cd "$WORK/source"
@@ -116,7 +193,7 @@ if [ "$UPGRADE" = "1" ] && [ -x /usr/local/bin/aquapanel ]; then
 fi
 
 say "Installing AquaPanel. Firewall, Nginx and existing Xray services are left unchanged by default."
-AQUAPANEL_PORT="$PORT" \
+AQUAPANEL_PORT="${AQUAPANEL_PORT:-5432}" \
 AQUAPANEL_SKIP_FIREWALL="${AQUAPANEL_SKIP_FIREWALL:-1}" \
 AQUAPANEL_SKIP_XRAY="${AQUAPANEL_SKIP_XRAY:-1}" \
 AQUAPANEL_INSTALL_NGINX_CONF="${AQUAPANEL_INSTALL_NGINX_CONF:-0}" \
