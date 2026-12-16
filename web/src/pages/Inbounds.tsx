@@ -271,7 +271,7 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
         </TabList>
 
         <TabPanel value="basic" className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Remark"><input className="input" value={f.remark} onChange={(e) => upd({ remark: e.target.value })} placeholder="My VLESS Server" /></Field>
             <Field label="Tag"><input className="input" value={f.tag} onChange={(e) => upd({ tag: e.target.value })} placeholder="auto" /></Field>
             <Field label="Protocol">
@@ -292,7 +292,7 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
         </TabPanel>
 
         <TabPanel value="network" className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Network">
               <select className="input" value={f.network} onChange={(e) => upd({ network: e.target.value, transport: { ...f.transport, network: e.target.value } })}>
                 {allowedTransports.map((t: string) => <option key={t} value={t}>{t.toUpperCase()}</option>)}
@@ -307,7 +307,7 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
         </TabPanel>
 
         <TabPanel value="security" className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Flow (VLESS only)">
               <select className="input" value={f.flow} onChange={(e) => upd({ flow: e.target.value })}>
                 <option value="">None</option>
@@ -331,7 +331,7 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
             </Field>
           </div>
           
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="SpiderX (REALITY)"><input className="input font-mono text-xs" value={f.spider_x} onChange={(e) => upd({ spider_x: e.target.value })} placeholder="/=" /></Field>
             <Field label="Public Key (REALITY)"><input className="input font-mono text-xs" value={f.public_key} onChange={(e) => upd({ public_key: e.target.value })} placeholder="Auto-generated" /></Field>
             <Field label="Short IDs (REALITY, comma)"><input className="input" value={f.short_ids} onChange={(e) => upd({ short_ids: e.target.value })} placeholder="auto" /></Field>
@@ -344,7 +344,7 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
         </TabPanel>
 
         <TabPanel value="tls" className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Server Name (SNI)"><input className="input" value={f.tls.server_name} onChange={(e) => updT('tls', { server_name: e.target.value })} placeholder="example.com" /></Field>
             <Field label="ALPN"><input className="input" value={f.tls.alpn} onChange={(e) => updT('tls', { alpn: e.target.value })} placeholder="h2,http/1.1" /></Field>
             <Field label="Min Version"><input className="input" value={f.tls.min_version} onChange={(e) => updT('tls', { min_version: e.target.value })} placeholder="1.2" /></Field>
@@ -355,7 +355,7 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
         </TabPanel>
 
         <TabPanel value="reality" className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Dest"><input className="input" value={f.reality.dest} onChange={(e) => updT('reality', { dest: e.target.value })} placeholder="1.1.1.1:443" /></Field>
             <Field label="Server Names (comma)"><input className="input" value={f.reality.server_names} onChange={(e) => updT('reality', { server_names: e.target.value })} placeholder="www.cloudflare.com" /></Field>
             <Field label="Private Key"><input className="input font-mono text-xs" value={f.reality.private_key} onChange={(e) => updT('reality', { private_key: e.target.value })} placeholder="Auto-generate" /></Field>
@@ -367,13 +367,13 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
 
         <TabPanel value="transport" className="space-y-4">
           {f.network === 'ws' && (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Path"><input className="input" value={f.transport.path} onChange={(e) => updT('transport', { path: e.target.value })} placeholder="/" /></Field>
               <Field label="Host"><input className="input" value={f.transport.host} onChange={(e) => updT('transport', { host: e.target.value })} placeholder="example.com" /></Field>
             </div>
           )}
           {f.network === 'grpc' && (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Service Name"><input className="input" value={f.transport.service_name} onChange={(e) => updT('transport', { service_name: e.target.value })} placeholder="grpc" /></Field>
               <Field label="Mode">
                 <select className="input" value={f.transport.mode} onChange={(e) => updT('transport', { mode: e.target.value })}>
@@ -384,13 +384,13 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
             </div>
           )}
           {f.network === 'httpupgrade' && (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Path"><input className="input" value={f.transport.path} onChange={(e) => updT('transport', { path: e.target.value })} placeholder="/" /></Field>
               <Field label="Host"><input className="input" value={f.transport.host} onChange={(e) => updT('transport', { host: e.target.value })} placeholder="example.com" /></Field>
             </div>
           )}
           {f.network === 'splithttp' && (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Path"><input className="input" value={f.transport.path} onChange={(e) => updT('transport', { path: e.target.value })} placeholder="/" /></Field>
               <Field label="Mode"><input className="input" value={f.transport.mode} onChange={(e) => updT('transport', { mode: e.target.value })} placeholder="auto" /></Field>
             </div>
@@ -412,7 +412,7 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
         </TabPanel>
 
         <TabPanel value="fingerprint" className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Fingerprint">
               <select className="input" value={f.fp} onChange={(e) => upd({ fp: e.target.value })}>
                 <option value="chrome">Chrome</option>
@@ -432,7 +432,7 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
         </TabPanel>
 
         <TabPanel value="advanced" className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Sniffing Enabled">
               <Toggle checked={f.sniffing.enabled} onChange={(v) => updT('sniffing', { enabled: v })} />
             </Field>
@@ -460,6 +460,6 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <div className="mt-5 rounded-xl border border-aqua-border bg-aqua-bg/30 p-4">
     <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-aqua-muted">{title}</div>
-    <div className="grid grid-cols-2 gap-4">{children}</div>
+    <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
   </div>
 );
