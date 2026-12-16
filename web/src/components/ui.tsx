@@ -159,8 +159,8 @@ export const Tabs: React.FC<{ value: string; onChange: (v: string) => void; chil
   </div>
 );
 
-export const TabList: React.FC<{ value: string; onChange: (v: string) => void; children: React.ReactNode }> = ({ value, onChange, children }) => (
-  <div className="flex gap-1" role="tablist">
+export const TabList: React.FC<{ value: string; onChange: (v: string) => void; children: React.ReactNode; className?: string }> = ({ value, onChange, children, className }) => (
+  <div className={clsx('flex gap-1', className)} role="tablist">
     {React.Children.map(children, (child) => {
       if (React.isValidElement(child) && child.type === Tab) {
         const isActive = child.props.value === value;
@@ -171,7 +171,7 @@ export const TabList: React.FC<{ value: string; onChange: (v: string) => void; c
   </div>
 );
 
-export const Tab: React.FC<{ value: string; children: React.ReactNode; isActive?: boolean; onClick?: () => void }> = ({ value, children, isActive, onClick }) => (
+export const Tab: React.FC<{ value: string; children: React.ReactNode; isActive?: boolean; onClick?: () => void; className?: string }> = ({ value, children, isActive, onClick, className }) => (
   <button
     type="button"
     role="tab"
@@ -179,6 +179,7 @@ export const Tab: React.FC<{ value: string; children: React.ReactNode; isActive?
     onClick={onClick}
     className={clsx(
       'px-4 py-2 text-sm font-medium rounded-t-xl transition-colors',
+      className,
       isActive ? 'bg-aqua-primary text-aqua-bg' : 'text-aqua-muted hover:text-aqua-text hover:bg-aqua-elevated'
     )}
   >
@@ -186,8 +187,8 @@ export const Tab: React.FC<{ value: string; children: React.ReactNode; isActive?
   </button>
 );
 
-export const TabPanel: React.FC<{ value: string; children: React.ReactNode }> = ({ value, children }) => (
-  <div role="tabpanel" id={`panel-${value}`}>
+export const TabPanel: React.FC<{ value: string; children: React.ReactNode; className?: string }> = ({ value, children, className }) => (
+  <div role="tabpanel" id={`panel-${value}`} className={className}>
     {children}
   </div>
 );
