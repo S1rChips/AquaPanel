@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 REPO_URL="https://github.com/S1rChips/AquaPanel.git"
-REF="${AQUAPANEL_REF:-main}"
+REF="${AQUAPANEL_REF:-codex/safe-linux-installer}"
 PORT="${AQUAPANEL_PORT:-5432}"
 WORK="$(mktemp -d /tmp/aquapanel-build.XXXXXX)"
 TOOLCHAIN_DIR="/opt/aquapanel/toolchains"
