@@ -141,20 +141,15 @@ export const Field: React.FC<{ label: string; children: React.ReactNode; hint?: 
 );
 
 export const Tabs: React.FC<{ value: string; onChange: (v: string) => void; children: React.ReactNode }> = ({ value, onChange, children }) => (
-  <div className="space-y-4">
-    <div className="flex gap-2 border-b border-aqua-border" role="tablist">
-      {React.Children.map(children, (child) => {
-        if (React.isValidElement(child) && child.type === TabList) {
-          return React.cloneElement(child, { value, onChange });
-        }
-        return child;
-      })}
-    </div>
+  <div className="flex min-h-0 min-w-0 flex-col gap-4">
     {React.Children.map(children, (child) => {
+      if (React.isValidElement(child) && child.type === TabList) {
+        return React.cloneElement(child, { value, onChange });
+      }
       if (React.isValidElement(child) && child.type === TabPanel) {
         return child.props.value === value ? child : null;
       }
-      return child;
+      return null;
     })}
   </div>
 );
