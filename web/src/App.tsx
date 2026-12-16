@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useI18n } from './i18n';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Server, Users, Link2, Settings, Shield, CreditCard,
@@ -267,6 +269,10 @@ const Shell: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    setSidebarOpen(false);
+  }, [loc.pathname]);
+
+  useEffect(() => {
     if (!user) return;
 
     dashboardApi.notifications()
@@ -327,7 +333,7 @@ const Shell: React.FC = () => {
 
               <div className="space-y-0.5">
                 {group.items.map((it) => {
-                  const active = loc.pathname === it.to;
+                  const active = it.to === '/' ? loc.pathname === '/' : loc.pathname === it.to || loc.pathname.startsWith(`${it.to}/`);
                   const Icon = it.icon;
 
                   return (
