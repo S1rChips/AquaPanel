@@ -16,27 +16,27 @@ export const Modal: React.FC<{
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-5"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         >
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={onClose} />
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            initial={{ opacity: 0, scale: 0.97, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-            className={clsx('card-elevated relative w-full p-6', w)}
+            exit={{ opacity: 0, scale: 0.97, y: 12 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+            className={clsx('card-elevated relative flex max-h-[calc(100dvh-1.5rem)] w-full min-h-0 flex-col overflow-hidden p-0 shadow-2xl sm:max-h-[calc(100dvh-2.5rem)]', w)}
           >
             {title && (
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-aqua-text">{title}</h2>
-                <button onClick={onClose} className="text-aqua-muted hover:text-aqua-text">
+              <div className="flex shrink-0 items-center justify-between border-b border-aqua-border/70 px-5 py-4 sm:px-6">
+                <h2 className="min-w-0 truncate text-lg font-semibold text-aqua-text">{title}</h2>
+                <button onClick={onClose} aria-label="Close dialog" className="ml-3 shrink-0 rounded-lg p-2 text-aqua-muted transition hover:bg-aqua-elevated hover:text-aqua-text">
                   <X className="w-5 h-5" />
                 </button>
               </div>
             )}
-            <div className="max-h-[70vh] overflow-y-auto">{children}</div>
-            {footer && <div className="mt-5 flex justify-end gap-2">{footer}</div>}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">{children}</div>
+            {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-aqua-border/70 px-5 py-4 sm:px-6">{footer}</div>}
           </motion.div>
         </motion.div>
       )}
