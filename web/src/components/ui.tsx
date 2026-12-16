@@ -25,18 +25,18 @@ export const Modal: React.FC<{
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-            className={clsx('card-elevated relative w-full p-6', w)}
+            className={clsx('card-elevated relative flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden p-0', w)}
           >
             {title && (
-              <div className="mb-4 flex items-center justify-between">
+              <div className="flex shrink-0 items-center justify-between border-b border-aqua-border px-6 py-4">
                 <h2 className="text-lg font-semibold text-aqua-text">{title}</h2>
                 <button onClick={onClose} className="text-aqua-muted hover:text-aqua-text">
                   <X className="w-5 h-5" />
                 </button>
               </div>
             )}
-            <div className="max-h-[70vh] overflow-y-auto">{children}</div>
-            {footer && <div className="mt-5 flex justify-end gap-2">{footer}</div>}
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+            {footer && <div className="flex shrink-0 justify-end gap-2 border-t border-aqua-border px-6 py-4">{footer}</div>}
           </motion.div>
         </motion.div>
       )}
@@ -140,27 +140,38 @@ export const Field: React.FC<{ label: string; children: React.ReactNode; hint?: 
   </div>
 );
 
-export const Tabs: React.FC<{ value: string; onChange: (v: string) => void; children: React.ReactNode }> = ({ value, onChange, children }) => (
-  <div className="space-y-4">
-    <div className="flex gap-2 border-b border-aqua-border" role="tablist">
+export const Tabs: React.FC<{
+  value?: string;
+  defaultValue?: string;
+  onChange?: (v: string) => void;
+  onValueChange?: (v: string) => void;
+  children: React.ReactNode;
+}> = ({ value, defaultValue = '', onChange, onValueChange, children }) => {
+  const [internalValue, setInternalValue] = React.useState(defaultValue);
+  const selected = value ?? internalValue;
+  const change = (next: string) => {
+    if (value === undefined) setInternalValue(next);
+    onChange?.(next);
+    onValueChange?.(next);
+  };
+
+  return (
+    <div className="flex min-h-0 flex-col gap-4">
       {React.Children.map(children, (child) => {
         if (React.isValidElement(child) && child.type === TabList) {
-          return React.cloneElement(child, { value, onChange });
+          return React.cloneElement(child, { value: selected, onChange: change });
+        }
+        if (React.isValidElement(child) && child.type === TabPanel) {
+          return child.props.value === selected ? child : null;
         }
         return child;
       })}
     </div>
-    {React.Children.map(children, (child) => {
-      if (React.isValidElement(child) && child.type === TabPanel) {
-        return child.props.value === value ? child : null;
-      }
-      return child;
-    })}
-  </div>
-);
+  );
+};
 
-export const TabList: React.FC<{ value: string; onChange: (v: string) => void; children: React.ReactNode }> = ({ value, onChange, children }) => (
-  <div className="flex gap-1" role="tablist">
+export const TabList: React.FC<{ value: string; onChange: (v: string) => void; children: React.ReactNode; className?: string }> = ({ value, onChange, children, className }) => (
+  <div className={clsx('flex gap-1', className)} role="tablist">
     {React.Children.map(children, (child) => {
       if (React.isValidElement(child) && child.type === Tab) {
         const isActive = child.props.value === value;
@@ -171,14 +182,15 @@ export const TabList: React.FC<{ value: string; onChange: (v: string) => void; c
   </div>
 );
 
-export const Tab: React.FC<{ value: string; children: React.ReactNode; isActive?: boolean; onClick?: () => void }> = ({ value, children, isActive, onClick }) => (
+export const Tab: React.FC<{ value: string; children: React.ReactNode; isActive?: boolean; onClick?: () => void; className?: string }> = ({ value, children, isActive, onClick, className }) => (
   <button
     type="button"
     role="tab"
     aria-selected={isActive}
     onClick={onClick}
     className={clsx(
-      'px-4 py-2 text-sm font-medium rounded-t-xl transition-colors',
+      'shrink-0 whitespace-nowrap px-4 py-2 text-sm font-medium rounded-t-xl transition-colors',
+      className,
       isActive ? 'bg-aqua-primary text-aqua-bg' : 'text-aqua-muted hover:text-aqua-text hover:bg-aqua-elevated'
     )}
   >
@@ -186,8 +198,8 @@ export const Tab: React.FC<{ value: string; children: React.ReactNode; isActive?
   </button>
 );
 
-export const TabPanel: React.FC<{ value: string; children: React.ReactNode }> = ({ value, children }) => (
-  <div role="tabpanel" id={`panel-${value}`}>
+export const TabPanel: React.FC<{ value: string; children: React.ReactNode; className?: string }> = ({ value, children, className }) => (
+  <div role="tabpanel" id={`panel-${value}`} className={className}>
     {children}
   </div>
 );
