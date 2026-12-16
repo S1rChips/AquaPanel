@@ -261,7 +261,7 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
         <button className="btn-primary" onClick={() => onSave({ ...f, id: data?.id })}>Save</button></>}>
       
       <Tabs value={activeTab} onChange={setActiveTab}>
-        <TabList className="inbound-tab-list mb-4 max-w-full flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-2">
+        <TabList className="inbound-tab-list mb-1 w-full min-w-0 max-w-full flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-2">
           {tabs.map((tab) => (
             <Tab key={tab.id} value={tab.id} className="inbound-tab-button flex shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 py-2.5 text-xs sm:px-4">
               {tab.icon}
