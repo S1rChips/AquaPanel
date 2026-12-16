@@ -8,7 +8,7 @@ TOOLCHAIN_DIR="/opt/aquapanel/toolchains"
 BUN_INSTALL="${BUN_INSTALL:-$TOOLCHAIN_DIR/bun}"
 UPGRADE="${AQUAPANEL_UPGRADE:-0}"
 WORK=""
-trap '[ -n "$WORK" ] && rm -rf "$WORK"' EXIT
+trap 'if [ -n "$WORK" ]; then rm -rf "$WORK"; fi' EXIT
 
 say() { printf '[AquaPanel] %s\n' "$*"; }
 die() { printf '[AquaPanel] ERROR: %s\n' "$*" >&2; exit 1; }
@@ -78,12 +78,14 @@ command -v curl >/dev/null 2>&1 || MISSING_PACKAGES+=(curl)
 command -v git >/dev/null 2>&1 || MISSING_PACKAGES+=(git)
 command -v tar >/dev/null 2>&1 || MISSING_PACKAGES+=(tar)
 command -v gzip >/dev/null 2>&1 || MISSING_PACKAGES+=(gzip)
-command -v python3 >/dev/null 2>&1 || MISSING_PACKAGES+=(python3)
-command -v unzip >/dev/null 2>&1 || MISSING_PACKAGES+=(unzip)
-command -v sha256sum >/dev/null 2>&1 || MISSING_PACKAGES+=(coreutils)
 [ -s /etc/ssl/certs/ca-certificates.crt ] || MISSING_PACKAGES+=(ca-certificates)
-if ! command -v gcc >/dev/null 2>&1 || ! command -v make >/dev/null 2>&1; then
-    MISSING_PACKAGES+=(build-essential)
+
+if [ -z "$GO_BIN" ]; then
+    command -v python3 >/dev/null 2>&1 || MISSING_PACKAGES+=(python3)
+    command -v sha256sum >/dev/null 2>&1 || MISSING_PACKAGES+=(coreutils)
+fi
+if [ -z "$BUN_BIN" ]; then
+    command -v unzip >/dev/null 2>&1 || MISSING_PACKAGES+=(unzip)
 fi
 
 if [ "${#MISSING_PACKAGES[@]}" -gt 0 ]; then
