@@ -355,18 +355,18 @@ const Shell: React.FC = () => {
         <div className="shrink-0 space-y-2 border-t border-aqua-border/60 p-3">
           <button
             onClick={() => setDonateOpen(true)}
-            className="group flex w-full items-center gap-3 rounded-xl border border-pink-400/20 bg-gradient-to-r from-pink-500/10 to-aqua-primary/10 p-3 text-left transition hover:border-pink-400/50 hover:from-pink-500/20 hover:to-aqua-primary/20"
+            className="group flex w-full min-w-0 items-center gap-3 rounded-xl border border-pink-400/20 bg-gradient-to-r from-pink-500/10 to-aqua-primary/10 p-3 text-start transition hover:border-pink-400/50 hover:from-pink-500/20 hover:to-aqua-primary/20"
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-pink-500/15 text-pink-400 transition group-hover:scale-110">
               <Heart className="h-4 w-4" />
             </div>
 
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-aqua-text">{t('common.donate')}</div>
-              <div className="text-[10px] text-aqua-muted">{t('common.supportDevelopment')}</div>
+            <div className="min-w-0 flex-1 text-start">
+              <div className="break-words text-sm font-semibold leading-5 text-aqua-text">{t('common.donate')}</div>
+              <div className="break-words text-[10px] leading-4 text-aqua-muted">{t('common.supportDevelopment')}</div>
             </div>
 
-            <ChevronRight className="h-4 w-4 text-aqua-muted transition group-hover:translate-x-1 group-hover:text-pink-400" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-aqua-muted transition group-hover:translate-x-1 group-hover:text-pink-400 rtl:rotate-180 rtl:group-hover:-translate-x-1" />
           </button>
 
           <div className="flex items-center gap-3 rounded-xl bg-aqua-elevated/60 p-2.5">
