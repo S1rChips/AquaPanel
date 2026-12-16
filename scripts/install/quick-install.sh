@@ -77,7 +77,12 @@ log "Preparing AquaPanel service..."
 if ! id "$SERVICE_USER" >/dev/null 2>&1; then
   useradd --system --no-create-home --shell /usr/sbin/nologin "$SERVICE_USER"
 fi
+DATA_EXISTED=0
+[ -d "$DATA" ] && DATA_EXISTED=1
 mkdir -p "$(dirname "$APP")" "$DATA/db" "$DATA/xray" "$DATA/xray/assets" "$DATA/backups" "$(dirname "$CONFIG")" "$LOGS"
+if [ "$DATA_EXISTED" -eq 0 ]; then
+  chown -R "$SERVICE_USER:$SERVICE_USER" "$DATA" "$LOGS"
+fi
 
 if [ ! -f "$CONFIG" ]; then
   cat > "$CONFIG" <<EOF
