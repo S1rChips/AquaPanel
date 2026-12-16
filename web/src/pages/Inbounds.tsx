@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
@@ -251,15 +251,19 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
     { id: 'advanced', label: 'Advanced', icon: <GlobeIcon className="w-4 h-4" /> },
   ].filter((tab) => tab.show !== false);
 
+  React.useEffect(() => {
+    if (!tabs.some((tab) => tab.id === activeTab)) setActiveTab('basic');
+  }, [activeTab, f.security, f.network]);
+
   return (
     <Modal open onClose={onClose} title={mode === 'create' ? 'New Inbound' : 'Edit Inbound'} size="xl"
       footer={<><button className="btn-secondary" onClick={onClose}>Cancel</button>
         <button className="btn-primary" onClick={() => onSave({ ...f, id: data?.id })}>Save</button></>}>
       
       <Tabs value={activeTab} onChange={setActiveTab}>
-        <TabList className="grid grid-cols-5 gap-1 mb-4">
+        <TabList className="inbound-tab-list mb-4 max-w-full flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-2">
           {tabs.map((tab) => (
-            <Tab key={tab.id} value={tab.id} className="flex items-center justify-center gap-2 text-xs py-2">
+            <Tab key={tab.id} value={tab.id} className="inbound-tab-button flex shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 py-2.5 text-xs sm:px-4">
               {tab.icon}
               <span>{tab.label}</span>
             </Tab>
@@ -271,7 +275,7 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
             <Field label="Remark"><input className="input" value={f.remark} onChange={(e) => upd({ remark: e.target.value })} placeholder="My VLESS Server" /></Field>
             <Field label="Tag"><input className="input" value={f.tag} onChange={(e) => upd({ tag: e.target.value })} placeholder="auto" /></Field>
             <Field label="Protocol">
-              <select className="input" value={f.protocol} onChange={(e) => upd({ protocol: e.target.value, network: 'tcp', security: 'none' })}>
+              <select className="input" value={f.protocol} onChange={(e) => upd({ protocol: e.target.value, network: (protocols[e.target.value] || ['tcp']).includes('tcp') ? 'tcp' : (protocols[e.target.value] || ['tcp'])[0], security: e.target.value === 'trojan' ? 'tls' : 'none' })}>
                 {Object.keys(protocols).map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </Field>
