@@ -1,0 +1,40 @@
+name: Build Linux installers
+
+on:
+  push:
+    branches:
+      - main
+      - codex/safe-linux-installer
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Run Go tests
+        run: go test ./... -count=1
+      - name: Build installers
+        run: bash scripts/build-installer.sh "${GITHUB_SHA::7}"
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: aquapanel-linux-installers
+          path: |
+            build/*.install
+            build/*.tar.gz
+            build/aquapanel-linux-amd64
+            build/aquapanel-linux-arm64
+          if-no-files-found: error
+          retention-days: 30

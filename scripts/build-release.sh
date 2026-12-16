@@ -106,10 +106,9 @@ package_arch() {
     # Built frontend (kept for reference / custom builds)
     cp -r web/dist "$stage/web-dist"
 
-    # Full source for rebuilds
-    cp -r cmd internal go.mod go.sum "$stage/"
-    mkdir -p "$stage/web"
-    cp web/embed.go "$stage/web/"
+    # Full tracked source tree for rebuilds and auditing
+    mkdir -p "$stage/source"
+    git archive --format=tar HEAD | tar -xf - -C "$stage/source"
 
     # All installer scripts
     cp -r scripts/install/* "$stage/"
