@@ -8,6 +8,8 @@ const PAGES = [
   { to: '/', label: 'Dashboard', group: 'Overview' },
   { to: '/xray', label: 'Xray Engine', group: 'Overview' },
   { to: '/inbounds', label: 'Inbounds', group: 'Proxy' },
+  { to: '/outbounds', label: 'Outbounds', group: 'Proxy' },
+  { to: '/routing', label: 'Routing Rules', group: 'Proxy' },
   { to: '/clients', label: 'Clients', group: 'Proxy' },
   { to: '/subscriptions', label: 'Subscriptions', group: 'Proxy' },
   { to: '/packages', label: 'Packages', group: 'Commerce' },
