@@ -75,6 +75,18 @@ A modern, self-hosted control panel for [Xray-core](https://github.com/XTLS/Xray
 
 ## 📦 Installation
 
+### One-command installation (Ubuntu / Debian)
+
+Install the latest `main` branch directly from source with a single command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/S1rChips/AquaPanel/main/scripts/install/quick-install.sh | sudo bash
+```
+
+The installer detects your CPU architecture, installs the required build tools (Go and Bun), builds the frontend and backend, installs AquaPanel, and starts the systemd service.
+
+**Safe update behavior:** existing AquaPanel config and database are preserved, an existing systemd service file is left unchanged, and the previous binary is backed up for rollback if startup fails. This quick installer does not install or modify Xray, Nginx, firewall rules, or ports 80/443. It currently supports Ubuntu and Debian.
+
 AquaPanel ships as a **single self-extracting installer** — one file, no extra downloads.
 
 ### Quick start (recommended)
