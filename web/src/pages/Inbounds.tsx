@@ -247,9 +247,8 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
     { id: 'transport', label: 'Transport', icon: <Wifi className="w-4 h-4" />, show: f.network !== 'tcp' },
     { id: 'fallback', label: 'Fallback', icon: <ExternalLink className="w-4 h-4" />, show: f.security === 'tls' || f.security === 'reality' },
     { id: 'mux', label: 'Mux', icon: <Monitor className="w-4 h-4" /> },
-    { id: 'fingerprint', label: 'Fingerprint', icon: <Smartphone className="w-4 h-4" /> },
     { id: 'advanced', label: 'Advanced', icon: <GlobeIcon className="w-4 h-4" /> },
-  ].filter(t => !t.show || t.show);
+  ].filter(t => t.show !== false);
 
   return (
     <Modal open onClose={onClose} title={mode === 'create' ? 'New Inbound' : 'Edit Inbound'} size="xl"
@@ -257,9 +256,9 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
         <button className="btn-primary" onClick={() => onSave({ ...f, id: data?.id })}>Save</button></>}>
       
       <Tabs defaultValue={activeTab} onValueChange={setActiveTab}>
-        <TabList className="grid grid-cols-5 gap-1 mb-4">
+        <TabList className="mb-4 w-full overflow-x-auto border-b border-aqua-border pb-2">
           {tabs.map((tab) => (
-            <Tab key={tab.id} value={tab.id} className="flex items-center justify-center gap-2 text-xs py-2">
+            <Tab key={tab.id} value={tab.id} className="flex items-center justify-center gap-2 px-3 text-xs py-2">
               {tab.icon}
               <span>{tab.label}</span>
             </Tab>
@@ -267,7 +266,7 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
         </TabList>
 
         <TabPanel value="basic" className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Remark"><input className="input" value={f.remark} onChange={(e) => upd({ remark: e.target.value })} placeholder="My VLESS Server" /></Field>
             <Field label="Tag"><input className="input" value={f.tag} onChange={(e) => upd({ tag: e.target.value })} placeholder="auto" /></Field>
             <Field label="Protocol">
@@ -405,26 +404,6 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
             <textarea className="input min-h-40 font-mono text-xs" value={f.mux} onChange={(e) => upd({ mux: e.target.value })} placeholder='{"enabled": true, "concurrency": 8, "xudp_concurrency": 8}' />
           </Field>
           <p className="text-xs text-aqua-muted">Configure Mux settings for better performance.</p>
-        </TabPanel>
-
-        <TabPanel value="fingerprint" className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Fingerprint">
-              <select className="input" value={f.fp} onChange={(e) => upd({ fp: e.target.value })}>
-                <option value="chrome">Chrome</option>
-                <option value="firefox">Firefox</option>
-                <option value="safari">Safari</option>
-                <option value="edge">Edge</option>
-                <option value="360">360 Browser</option>
-                <option value="qq">QQ Browser</option>
-                <option value="ios">iOS</option>
-                <option value="android">Android</option>
-                <option value="random">Random</option>
-                <option value="randomized">Randomized</option>
-              </select>
-            </Field>
-          </div>
-          <p className="text-xs text-aqua-muted">TLS fingerprint for bypassing DPI. Randomized changes on each connection.</p>
         </TabPanel>
 
         <TabPanel value="advanced" className="space-y-4">
