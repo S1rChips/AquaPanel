@@ -249,14 +249,14 @@ const InboundModal: React.FC<{ mode: 'create' | 'edit'; data?: any; protocols: a
     { id: 'mux', label: 'Mux', icon: <Monitor className="w-4 h-4" /> },
     { id: 'fingerprint', label: 'Fingerprint', icon: <Smartphone className="w-4 h-4" /> },
     { id: 'advanced', label: 'Advanced', icon: <GlobeIcon className="w-4 h-4" /> },
-  ].filter(t => !t.show || t.show);
+  ].filter((tab) => tab.show !== false);
 
   return (
     <Modal open onClose={onClose} title={mode === 'create' ? 'New Inbound' : 'Edit Inbound'} size="xl"
       footer={<><button className="btn-secondary" onClick={onClose}>Cancel</button>
         <button className="btn-primary" onClick={() => onSave({ ...f, id: data?.id })}>Save</button></>}>
       
-      <Tabs defaultValue={activeTab} onValueChange={setActiveTab}>
+      <Tabs value={activeTab} onChange={setActiveTab}>
         <TabList className="grid grid-cols-5 gap-1 mb-4">
           {tabs.map((tab) => (
             <Tab key={tab.id} value={tab.id} className="flex items-center justify-center gap-2 text-xs py-2">
