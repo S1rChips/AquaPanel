@@ -45,11 +45,32 @@ apt-get install -y --no-install-recommends ca-certificates curl git tar gzip bui
 mkdir -p "$TOOLCHAIN_DIR"
 if ! command -v go >/dev/null 2>&1 || ! python3 -c 'import re,subprocess,sys; v=subprocess.check_output(["go","env","GOVERSION"],text=True).strip(); m=re.match(r"go(\d+)\.(\d+)",v); sys.exit(0 if m and (int(m.group(1)),int(m.group(2))) >= (1,23) else 1)' 2>/dev/null; then
     say "Installing an isolated current Go toolchain."
-    GO_VERSION="$(curl -fsSL https://go.dev/VERSION?m=text | sed -n '1p')"
-    [[ "$GO_VERSION" =~ ^go[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || die "Could not resolve the current Go release."
+    say "Resolving the latest published stable Go archive."
+    GO_METADATA="$(python3 - "$GOARCH" <<'PYGO'
+import json, sys, urllib.request
+arch = sys.argv[1]
+url = "https://go.dev/dl/?mode=json"
+with urllib.request.urlopen(url, timeout=30) as response:
+    releases = json.load(response)
+for release in releases:
+    if not release.get("stable"):
+        continue
+    for item in release.get("files", []):
+        if item.get("os") == "linux" and item.get("arch") == arch and item.get("kind") == "archive":
+            print(release["version"], item["filename"], item.get("sha256", ""), sep="\t")
+            raise SystemExit(0)
+raise SystemExit("No published stable Go archive found for linux/" + arch)
+PYGO
+)" || die "Could not resolve a published stable Go download."
+    read -r GO_VERSION GO_FILENAME GO_SHA256 <<< "$GO_METADATA"
+    [[ "$GO_VERSION" =~ ^go[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || die "Invalid Go release metadata."
+    [[ "$GO_FILENAME" == "$GO_VERSION.linux-$GOARCH.tar.gz" ]] || die "Unexpected Go archive filename."
     GO_HOME="$TOOLCHAIN_DIR/$GO_VERSION"
     if [ ! -x "$GO_HOME/bin/go" ]; then
-        curl -fsSL "https://go.dev/dl/$GO_VERSION.linux-$GOARCH.tar.gz" -o "$WORK/go.tar.gz"
+        curl -fL --retry 3 "https://go.dev/dl/$GO_FILENAME" -o "$WORK/go.tar.gz" || die "Go archive download failed."
+        if [ -n "$GO_SHA256" ]; then
+            echo "$GO_SHA256  $WORK/go.tar.gz" | sha256sum -c - || die "Go archive SHA-256 verification failed."
+        fi
         mkdir -p "$GO_HOME"
         tar -xzf "$WORK/go.tar.gz" -C "$GO_HOME" --strip-components=1
     fi

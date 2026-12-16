@@ -71,8 +71,6 @@ else
 fi
 SERVICE_FILE="$PREFIX/etc/systemd/system/$APP_NAME.service"
 CONF_PATH="$ETC_DIR/$APP_NAME.conf"
-CONFIG_WAS_PRESENT=0
-[ -f "$CONF_PATH" ] && CONFIG_WAS_PRESENT=1
 DB_PATH="$DATA_DIR/db/aquapanel.db"
 DB_WAS_PRESENT=0
 [ -s "$DB_PATH" ] && DB_WAS_PRESENT=1
@@ -372,7 +370,7 @@ HOST_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 
 ADMIN_PASSWORD=""
 CREDENTIAL_FILE="/root/aquapanel-credentials.txt"
-if [ "$USE_SYSTEMD" = "1" ] && [ "$CONFIG_WAS_PRESENT" = "0" ] && [ "$DB_WAS_PRESENT" = "0" ] && [ "$HEALTH_OK" = "1" ]; then
+if [ "$USE_SYSTEMD" = "1" ] && [ "$DB_WAS_PRESENT" = "0" ] && [ "$HEALTH_OK" = "1" ]; then
     ADMIN_PASSWORD="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
     if "$INSTALL_DIR/$APP_NAME" reset-password -config "$CONF_PATH" -data "$DATA_DIR" -username admin -password "$ADMIN_PASSWORD" </dev/null >/dev/null 2>&1; then
         systemctl restart "$APP_NAME" || true
