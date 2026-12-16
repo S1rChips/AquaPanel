@@ -36,8 +36,8 @@ PANEL_PORT="${AQUAPANEL_PORT:-$DEFAULT_PORT}"
 PANEL_DOMAIN="${AQUAPANEL_DOMAIN:-}"
 SSL_EMAIL="${AQUAPANEL_SSL_EMAIL:-}"
 PREFIX="${AQUAPANEL_INSTALL_ROOT:-}"
-SKIP_XRAY="${AQUAPANEL_SKIP_XRAY:-0}"
-SKIP_FIREWALL="${AQUAPANEL_SKIP_FIREWALL:-0}"
+SKIP_XRAY="${AQUAPANEL_SKIP_XRAY:-1}"
+SKIP_FIREWALL="${AQUAPANEL_SKIP_FIREWALL:-1}"
 
 # ---------------------------------------------------------------------------
 # Logging helpers
@@ -71,6 +71,9 @@ else
 fi
 SERVICE_FILE="$PREFIX/etc/systemd/system/$APP_NAME.service"
 CONF_PATH="$ETC_DIR/$APP_NAME.conf"
+DB_PATH="$DATA_DIR/db/aquapanel.db"
+DB_WAS_PRESENT=0
+[ -s "$DB_PATH" ] && DB_WAS_PRESENT=1
 
 # ---------------------------------------------------------------------------
 # Root check — auto re-exec with sudo when possible
@@ -218,9 +221,10 @@ fi
 # systemd service
 # ---------------------------------------------------------------------------
 if [ "$USE_SYSTEMD" = "1" ] && command -v systemctl >/dev/null 2>&1; then
-    log "Installing systemd service…"
-    mkdir -p "$(dirname "$SERVICE_FILE")"
-    cat > "$SERVICE_FILE" <<EOF
+    if [ ! -f "$SERVICE_FILE" ]; then
+        log "Installing systemd service…"
+        mkdir -p "$(dirname "$SERVICE_FILE")"
+        cat > "$SERVICE_FILE" <<EOF
 [Unit]
 Description=AquaPanel - Next-generation Xray Management
 After=network.target nss-lookup.target
@@ -247,8 +251,12 @@ ReadWritePaths=${DATA_DIR} ${LOG_DIR}
 [Install]
 WantedBy=multi-user.target
 EOF
-    chmod 644 "$SERVICE_FILE"
+        chmod 644 "$SERVICE_FILE"
+    else
+        log "Existing systemd unit found — preserving $SERVICE_FILE."
+    fi
     chown -R "$APP_NAME:$APP_NAME" "$DATA_DIR" "$LOG_DIR" 2>/dev/null || true
+    chown "$APP_NAME:$APP_NAME" "$CONF_PATH" 2>/dev/null || true
     chmod 600 "$CONF_PATH" 2>/dev/null || true
 
     systemctl daemon-reload
@@ -335,7 +343,7 @@ fi
 # nginx reverse proxy snippet — only if nginx is already installed
 # ---------------------------------------------------------------------------
 NGINX_CONF_SRC="$SCRIPT_DIR/nginx-$APP_NAME.conf"
-if [ "$USE_SYSTEMD" = "1" ] && command -v nginx >/dev/null 2>&1 && [ -f "$NGINX_CONF_SRC" ]; then
+if [ "$USE_SYSTEMD" = "1" ] && [ "${AQUAPANEL_INSTALL_NGINX_CONF:-0}" = "1" ] && command -v nginx >/dev/null 2>&1 && [ -f "$NGINX_CONF_SRC" ]; then
     if [ ! -f "/etc/nginx/conf.d/$APP_NAME.conf" ]; then
         log "nginx detected — installing reverse-proxy snippet…"
         cp "$NGINX_CONF_SRC" "/etc/nginx/conf.d/$APP_NAME.conf" || true
@@ -360,6 +368,21 @@ done
 HOST_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 [ -z "${HOST_IP:-}" ] && HOST_IP="127.0.0.1"
 
+ADMIN_PASSWORD=""
+CREDENTIAL_FILE="/root/aquapanel-credentials.txt"
+if [ "$USE_SYSTEMD" = "1" ] && [ "$DB_WAS_PRESENT" = "0" ] && [ "$HEALTH_OK" = "1" ]; then
+    ADMIN_PASSWORD="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+    if "$INSTALL_DIR/$APP_NAME" reset-password -config "$CONF_PATH" -data "$DATA_DIR" -username admin -password "$ADMIN_PASSWORD" </dev/null >/dev/null 2>&1; then
+        systemctl restart "$APP_NAME" || true
+        printf 'AquaPanel initial administrator\nUsername: admin\nPassword: %s\nPanel: http://%s:%s\n' "$ADMIN_PASSWORD" "$HOST_IP" "$PANEL_PORT" > "$CREDENTIAL_FILE"
+        chmod 600 "$CREDENTIAL_FILE"
+        success "Generated a unique initial admin password and saved it to $CREDENTIAL_FILE"
+    else
+        systemctl stop "$APP_NAME" || true
+        die "Could not secure the initial admin account. AquaPanel was stopped; inspect the database and retry password reset."
+    fi
+fi
+
 echo ""
 if [ "$HEALTH_OK" = "1" ]; then
     success "Health check passed: $CHECK_URL"
@@ -375,7 +398,12 @@ echo -e "${C_BOLD}╔═══════════════════�
 echo -e "${C_BOLD}║   AquaPanel installation finished                        ║${C_NC}"
 echo -e "${C_BOLD}╠══════════════════════════════════════════════════════════╣${C_NC}"
 echo "║  Panel:   http://${HOST_IP}:${PANEL_PORT}"
-echo "║  Login:   admin / admin   (CHANGE IT IMMEDIATELY)"
+if [ -n "$ADMIN_PASSWORD" ]; then
+    echo "║  Login:   admin / generated password"
+    echo "║  Credentials: $CREDENTIAL_FILE"
+else
+    echo "║  Login:   existing administrator credentials preserved"
+fi
 echo "║  Config:  $CONF_PATH"
 echo "║  Data:    $DATA_DIR"
 echo "║  Logs:    $LOG_DIR"
